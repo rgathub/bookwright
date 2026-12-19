@@ -85,8 +85,12 @@ pdf-to-cbz "C:\Comics" --format jpeg --quality 90 --dpi 200
 ```
 
 Pages are 300 DPI PNG images by default; JPEG gives smaller files. PDFs that
-already have a CBZ are skipped unless you pass `--overwrite`. The command exits
-with status 1 if any file fails. It can also be run as
+already have a CBZ are skipped unless you pass `--overwrite`. An existing
+`.cbz` that is not a valid ZIP file counts as a failure and is left alone, since
+it may be a misnamed RAR comic.
+
+The command exits with status 1 if any file fails. Ctrl+C stops the batch,
+prints a summary and exits with status 130. It can also be run as
 `python -m pdf_to_epub.cbz_cli`.
 
 ### Progress Bar

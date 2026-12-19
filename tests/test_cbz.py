@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 from pathlib import Path
 
@@ -23,8 +24,18 @@ def make_pdf(path: Path, pages: int = 2) -> Path:
     return path
 
 
-def kill_worker(job):
-    os._exit(1)
+def convert_or_crash(job):
+    if job[0].stem == "crash":
+        os._exit(1)
+    return 1
+
+
+def convert_or_interrupt(job):
+    # A console Ctrl+C also raises KeyboardInterrupt inside the workers.
+    if job[0].stem == "interrupt":
+        raise KeyboardInterrupt
+    job[1].touch()
+    return 1
 
 
 class CBZTestCase(unittest.TestCase):
@@ -154,10 +165,51 @@ class CommandTests(CBZTestCase):
         self.assertIn("1 failed", output)
         self.assertTrue((self.root / "good.cbz").exists())
 
-    def test_dead_worker_is_reported_as_failure(self):
-        job = (self.root / "a.pdf", self.root / "a.cbz", 36, "png", 85)
+    def make_jobs(self, *stems):
+        return [
+            (self.root / f"{stem}.pdf", self.root / f"{stem}.cbz", 36, "png", 85)
+            for stem in stems
+        ]
+
+    def test_crashed_worker_fails_only_its_own_pdf(self):
+        jobs = self.make_jobs("a", "b", "crash", "c", "d", "e")
+        errors = io.StringIO()
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(run_jobs([job], 1, convert=kill_worker), (0, 1))
+            with contextlib.redirect_stderr(errors):
+                counts = run_jobs(jobs, 2, convert=convert_or_crash)
+        self.assertEqual(counts, (5, 1, 0))
+        self.assertIn("crash.pdf", errors.getvalue())
+        self.assertEqual(errors.getvalue().count("Error converting"), 1)
+
+    def test_interrupt_stops_queued_pdfs(self):
+        jobs = self.make_jobs("a", "interrupt", "b", "c")
+        with contextlib.redirect_stdout(io.StringIO()):
+            counts = run_jobs(jobs, 1, convert=convert_or_interrupt)
+        self.assertEqual(counts, (1, 0, 3))
+        self.assertEqual(self.names(), ["a.cbz"])
+
+    def test_interrupted_run_prints_summary_and_exits_130(self):
+        make_pdf(self.root / "a.pdf")
+        with mock.patch("pdf_to_epub.cbz_cli.run_jobs", return_value=(0, 0, 1)):
+            code, output = self.run_cli(self.root)
+        self.assertEqual(code, 130)
+        self.assertIn("1 not converted", output)
+
+    def test_errors_go_to_stderr(self):
+        pdf = self.root / "bad.pdf"
+        pdf.write_bytes(b"not a pdf")
+        output, errors = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+            main([str(pdf)])
+        self.assertIn("Error converting", errors.getvalue())
+        self.assertNotIn("Error", output.getvalue())
+
+    def test_input_file_that_is_not_a_pdf_fails(self):
+        notes = self.root / "notes.txt"
+        notes.write_text("text")
+        code, output = self.run_cli(notes)
+        self.assertEqual(code, 1)
+        self.assertIn("Not a PDF file", output)
 
     def test_missing_input_fails(self):
         code, output = self.run_cli(self.root / "missing")
