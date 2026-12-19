@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=84.2.1", "wheel>=0.48.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -11,15 +11,15 @@ requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
-    "PyMuPDF",
-    "EbookLib",
-    "Pillow",
-    "defusedxml",
+    "PyMuPDF>=2.3",
+    "EbookLib>=0.21",
+    "Pillow>=13.0.0",
+    "defusedxml>=0.7.1",
 ]
 
 [project.optional-dependencies]
-ocr = ["easyocr"]
-progress = ["tqdm"]
+ocr = ["easyocr>=1.7.2"]
+progress = ["tqdm>=4.70.2"]
 
 [project.scripts]
 pdf-to-epub = "pdf_to_epub.cli:main"

@@ -1,9 +1,9 @@
 # CPU-friendly PDF and EPUB conversion dependencies.
-pymupdf
-ebooklib
-Pillow
-defusedxml
-tqdm
+pymupdf>=2.3
+ebooklib>=0.21
+Pillow>=13.0.0
+defusedxml>=0.7.1
+tqdm>=4.70.2
 
 # OCR support using the CPU.
-easyocr
+easyocr>=1.7.2
