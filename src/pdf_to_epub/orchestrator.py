@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from tqdm import tqdm
 import html
 import importlib.util
 import json
@@ -266,6 +265,8 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
         # Initialize tqdm bar on first call for this conversion
         if self._tqdm_bar is None and total_pages > 0 and self._use_tqdm:
             try:
+                from tqdm import tqdm
+
                 self._tqdm_bar = tqdm(
                     total=total_pages,
                     desc="Converting",

@@ -23,6 +23,7 @@ progress = ["tqdm"]
 
 [project.scripts]
 pdf-to-epub = "pdf_to_epub.cli:main"
+pdf-to-cbz = "pdf_to_epub.cbz_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
