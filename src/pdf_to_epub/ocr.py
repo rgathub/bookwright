@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from io import BytesIO
 from pathlib import Path
@@ -14,7 +15,11 @@ try:
 except ImportError:
     Image = ImageEnhance = ImageOps = None
 
-from .config import _DECOMPRESSION_ERRORS
+from .config import (
+    _DECOMPRESSION_ERRORS,
+    _discard_temporary_output,
+    _temporary_output_path,
+)
 
 
 class OCRService:
@@ -392,16 +397,27 @@ class OCRMixin:
 
     def _save_ocr_cache(self, cache_file: Path, results, image_size) -> None:
         """Persist OCR results without making caching a conversion requirement."""
+        temporary = None
         try:
             cache_file.parent.mkdir(parents=True, exist_ok=True)
             serializable = [
-                [bbox, str(text), float(confidence)]
+                [
+                    # EasyOCR returns numpy coordinates, which json cannot encode.
+                    [[float(x), float(y)] for x, y in bbox],
+                    str(text),
+                    float(confidence),
+                ]
                 for bbox, text, confidence in results
             ]
-            with cache_file.open("w", encoding="utf-8") as handle:
+            temporary = _temporary_output_path(cache_file)
+            with temporary.open("w", encoding="utf-8") as handle:
                 json.dump({"image_size": list(image_size), "results": serializable}, handle)
+            os.replace(temporary, cache_file)
+            temporary = None
         except (OSError, TypeError, ValueError):
             print(f"Warning: Could not save OCR cache: {cache_file}")
+        finally:
+            _discard_temporary_output(temporary)
 
 
     def _ocr_languages(self) -> list[str]:
