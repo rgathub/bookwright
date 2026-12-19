@@ -51,7 +51,7 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements-cpu.txt
 ```
 
-Use `requirements-gpu.txt` instead for the pinned CUDA 12.8 PyTorch wheels.
+Use `requirements-gpu.txt` instead for the pinned CUDA 13.2 PyTorch wheels.
 For package installation and the CI-equivalent setup:
 
 ```powershell
