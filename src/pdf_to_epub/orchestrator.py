@@ -17,9 +17,9 @@ import time
 import traceback
 
 try:
-    import fitz
+    import pymupdf
 except ImportError:
-    fitz = None
+    pymupdf = None
 try:
     from ebooklib import epub
 except ImportError:
@@ -128,6 +128,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             ocr_retry_confidence = options.ocr_retry_confidence
             workers = options.workers
             progress_callback = options.progress_callback
+            ocr_confidence_threshold = options.ocr_confidence_threshold
         else:
             options = ConversionOptions(
                 image_quality=image_quality,
@@ -148,11 +149,13 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
                 chapter_overrides=chapter_overrides or {},
                 image_placement=image_placement,
                 language=language,
+                ocr_retry=ocr_retry,
+                ocr_retry_dpi=ocr_retry_dpi,
+                ocr_retry_confidence=ocr_retry_confidence,
+                workers=workers,
+                progress_callback=progress_callback,
+                ocr_confidence_threshold=ocr_confidence_threshold,
             )
-        self.ocr_retry_confidence = ocr_retry_confidence
-        self.ocr_confidence_threshold = ocr_confidence_threshold
-        self.ocr_retry_confidence = ocr_retry_confidence
-        self.ocr_confidence_threshold = ocr_confidence_threshold
         self.options = options
         if isinstance(workers, bool) or not isinstance(workers, int) or workers < 1:
             raise ValueError("workers must be a positive integer")
@@ -164,8 +167,8 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
         self.ocr_dpi = ocr_dpi
         self.keep_scan_images = keep_scan_images
         self.ocr_device = ocr_device.casefold()
-        self.ocr_confidence = options.ocr_confidence or 0.0
-        self.ocr_confidence_threshold = self.ocr_confidence if not options.ocr_confidence else options.ocr_confidence_threshold
+        self.ocr_confidence = ocr_confidence
+        self.ocr_confidence_threshold = ocr_confidence_threshold
         self.ocr_preprocess = ocr_preprocess
         self.ocr_cache_dir = Path(ocr_cache_dir) if ocr_cache_dir else None
         self.resume = resume
@@ -230,7 +233,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             "ocr_dpi": self.ocr_dpi,
             "keep_scan_images": self.keep_scan_images,
             "ocr_device": self.ocr_device,
-            "ocr_confidence": self.ocr_confidence_threshold,
+            "ocr_confidence": self.ocr_confidence,
             "ocr_preprocess": self.ocr_preprocess,
             "ocr_cache_dir": str(self.ocr_cache_dir)
             if self.ocr_cache_dir
@@ -300,7 +303,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
     def _process_parallel_page(page_num: int) -> dict[str, object]:
         """Process one page using only the current thread's PDF and converter."""
         worker = _parallel_worker_state.converter
-        with fitz.open(_parallel_worker_state.pdf_path) as document:
+        with pymupdf.open(_parallel_worker_state.pdf_path) as document:
             page = document[page_num - 1]
             worker._stats = worker._new_stats()
             worker._page_metadata = {}
@@ -346,7 +349,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             worker = PDFToEPUBConverter(**self._worker_options())
             worker._current_pdf_path = str(Path(pdf_path).resolve())
             results = []
-            with fitz.open(pdf_path) as document:
+            with pymupdf.open(pdf_path) as document:
                 for page_num in range(1, total_pages + 1):
                     worker._stats = worker._new_stats()
                     worker._page_metadata = {}
@@ -441,7 +444,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             # Create chapters for each page
             chapters = []
 
-            with fitz.open(pdf_path) as doc:
+            with pymupdf.open(pdf_path) as doc:
                 metadata = self._extract_pdf_metadata(doc, pdf_path)
                 self._stats["metadata"] = metadata
                 self.language = metadata["language"]
@@ -531,7 +534,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             "python": platform.python_version(),
             "platform": platform.platform(),
             "required": {
-                "pymupdf": fitz is not None,
+                "pymupdf": pymupdf is not None,
                 "ebooklib": epub is not None,
                 "pillow": Image is not None,
             },
@@ -783,6 +786,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
                 "ocr_language": self.ocr_language,
                 "ocr_device": self.ocr_device,
                 "ocr_confidence": self.ocr_confidence,
+                "ocr_confidence_threshold": self.ocr_confidence_threshold,
                 "ocr_preprocess": self.ocr_preprocess,
                 "ocr_retry": self.ocr_retry,
                 "ocr_retry_dpi": self.ocr_retry_dpi,

@@ -73,6 +73,10 @@ python -m pdf_to_epub `
 Use `--ocr-device cpu` for CPU OCR. Use `--no-ocr` when the PDF already
 contains extractable text and OCR is unnecessary.
 
+OCR text with a confidence below 0.4 is dropped. Use
+`--ocr-confidence-threshold` to change this, or set it to 0 to keep everything.
+If `--ocr-confidence` is also set, the stricter of the two applies.
+
 ### Comic Archives (CBZ)
 
 `pdf-to-cbz` renders each page as an image and writes a `.cbz` beside each
