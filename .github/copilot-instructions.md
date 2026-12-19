@@ -23,6 +23,8 @@ The conversion flow is composed from independent responsibility modules:
   and quality diagnostics.
 - `cli.py` owns argument/config parsing and calls the public orchestrator;
   `__main__.py` and the console-script entry point call it.
+- `cbz.py` owns page rendering to CBZ archives and `cbz_cli.py` owns the
+  `pdf-to-cbz` batch command; both are independent of the EPUB orchestrator.
 - `_engine.py` and `reference.py` exist only as legacy compatibility exports.
   New code should import the public package or responsibility modules instead.
 

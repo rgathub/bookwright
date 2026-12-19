@@ -73,6 +73,30 @@ python -m pdf_to_epub `
 Use `--ocr-device cpu` for CPU OCR. Use `--no-ocr` when the PDF already
 contains extractable text and OCR is unnecessary.
 
+OCR text with a confidence below 0.4 is dropped. Use
+`--ocr-confidence-threshold` to change this, or set it to 0 to keep everything.
+If `--ocr-confidence` is also set, the stricter of the two applies.
+
+### Comic Archives (CBZ)
+
+`pdf-to-cbz` renders each page as an image and writes a `.cbz` beside each
+PDF. Give it one PDF, or a folder to search recursively:
+
+```powershell
+pdf-to-cbz "C:\Comics\book.pdf"
+pdf-to-cbz "C:\Comics" --workers 8
+pdf-to-cbz "C:\Comics" --format jpeg --quality 90 --dpi 200
+```
+
+Pages are 300 DPI PNG images by default; JPEG gives smaller files. PDFs that
+already have a CBZ are skipped unless you pass `--overwrite`. An existing
+`.cbz` that is not a valid ZIP file counts as a failure and is left alone, since
+it may be a misnamed RAR comic.
+
+The command exits with status 1 if any file fails. Ctrl+C stops the batch,
+prints a summary and exits with status 130. It can also be run as
+`python -m pdf_to_epub.cbz_cli`.
+
 ### Progress Bar
 
 Enable a visual progress bar during conversion:
@@ -132,6 +156,8 @@ The orchestrator also emits standard-library logging records through the
 - `src\pdf_to_epub\validation.py` - structural EPUB diagnostics
 - `src\pdf_to_epub\orchestrator.py` - conversion API and lifecycle coordination
 - `src\pdf_to_epub\cli.py` - command-line adapter
+- `src\pdf_to_epub\cbz.py` - PDF page rendering to CBZ archives
+- `src\pdf_to_epub\cbz_cli.py` - `pdf-to-cbz` batch command
 - `src\pdf_to_epub\_engine.py` - backward-compatible exports for the modular implementation
 - `src\pdf_to_epub\reference.py` - legacy compatibility loader for the engine shim
 - `src\pdf_to_epub\self_check.py` - package self-check entry point

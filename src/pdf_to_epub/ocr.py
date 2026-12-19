@@ -142,7 +142,7 @@ class OCRMixin:
                 try:
                     confidence = float(confidence)
                     confidence_values.append(confidence)
-                    if confidence < self.ocr_confidence_threshold:
+                    if confidence < self._minimum_ocr_confidence():
                         continue
                 except (TypeError, ValueError):
                     continue
@@ -229,6 +229,11 @@ class OCRMixin:
         return results, image.size
 
 
+    def _minimum_ocr_confidence(self) -> float:
+        """Return the stricter of the two configured confidence minimums."""
+        return max(self.ocr_confidence, self.ocr_confidence_threshold)
+
+
     def _record_ocr_success(
         self,
         page_num: int | None,
@@ -277,7 +282,7 @@ class OCRMixin:
             item["page"]
             for item in successful
             if item.get("min_confidence") is not None
-            and item["min_confidence"] < self.ocr_confidence_threshold
+            and item["min_confidence"] < self._minimum_ocr_confidence()
         ]
         failures = [
             item for item in self._ocr_page_diagnostics if item.get("status") == "failure"

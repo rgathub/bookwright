@@ -11,9 +11,9 @@ import traceback
 from pathlib import Path
 
 try:
-    import fitz
+    import pymupdf
 except ImportError:
-    fitz = None
+    pymupdf = None
 try:
     from ebooklib import epub
 except ImportError:
@@ -92,11 +92,15 @@ Examples:
     )
 
     parser.add_argument(
+        "--ocr-confidence-threshold",
         "--ocr_confidence_threshold",
         type=float,
         default=0.4,
         metavar="N",
-        help="OCR text retention threshold for space handling (default: 0.4)",
+        help=(
+            "Drop OCR text below this confidence, from 0.0 to 1.0 (default: 0.4); "
+            "the stricter of this and --ocr-confidence applies"
+        ),
     )
 
     ocr_group = parser.add_mutually_exclusive_group()
@@ -428,7 +432,7 @@ Examples:
         for pdf_file in args.input:
             try:
                 converter._current_pdf_path = str(Path(pdf_file).resolve())
-                with fitz.open(pdf_file) as doc:
+                with pymupdf.open(pdf_file) as doc:
                     if not chapters:
                         converter._stats["metadata"] = converter._extract_pdf_metadata(
                             doc, pdf_file

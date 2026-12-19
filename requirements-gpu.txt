@@ -7,10 +7,10 @@ torchvision==0.26.0+cu128
 torchaudio==2.11.0+cu128
 
 # PDF and EPUB conversion.
-pymupdf
-ebooklib
-Pillow
-defusedxml
+pymupdf>=2.3
+ebooklib>=0.21
+Pillow>=13.0.0
+defusedxml>=0.7.1
 
 # OCR support.
-easyocr
+easyocr>=1.7.2

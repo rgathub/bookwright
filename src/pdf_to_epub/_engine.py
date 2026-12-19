@@ -12,7 +12,7 @@ from .orchestrator import (
     PDFToEPUBConverter,
     Image,
     epub,
-    fitz,
+    pymupdf as fitz,
     logger,
     _parallel_worker_state,
 )

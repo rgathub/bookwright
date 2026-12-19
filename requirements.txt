@@ -2,18 +2,18 @@
 --extra-index-url https://pypi.org/simple
 
 # Progress bar for CLI conversions.
-tqdm
+tqdm>=4.70.2
 torch==2.11.0+cu128
 torchvision==0.26.0+cu128
 torchaudio==2.11.0+cu128
 
 # PDF and EPUB conversion.
-pymupdf
-ebooklib
-Pillow
+pymupdf>=2.3
+ebooklib>=0.21
+Pillow>=13.0.0
 
 # OCR support.
-easyocr
+easyocr>=1.7.2
 
 # Safe XML parsing for EPUB validation.
-defusedxml
+defusedxml>=0.7.1

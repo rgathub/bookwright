@@ -9,9 +9,9 @@ from typing import Iterator
 import html
 
 try:
-    import fitz
+    import pymupdf
 except ImportError:
-    fitz = None
+    pymupdf = None
 
 try:
     from ebooklib import epub
@@ -42,16 +42,16 @@ class PDFPageExtractor:
 
     def page_count(self) -> int:
         """Return the number of pages without retaining a document handle."""
-        if fitz is None:
+        if pymupdf is None:
             raise RuntimeError("PyMuPDF is required for PDF page extraction")
-        with fitz.open(str(self.pdf_path)) as document:
+        with pymupdf.open(str(self.pdf_path)) as document:
             return document.page_count
 
     def pages(self) -> Iterator[object]:
         """Yield PyMuPDF page objects while the document is open."""
-        if fitz is None:
+        if pymupdf is None:
             raise RuntimeError("PyMuPDF is required for PDF page extraction")
-        document = fitz.open(str(self.pdf_path))
+        document = pymupdf.open(str(self.pdf_path))
         try:
             yield from document
         finally:
@@ -307,7 +307,7 @@ class PDFPageMixin:
         header_candidates = []
 
         # Get text blocks with positions and retain line geometry for grouping.
-        text_dict = page.get_text("dict", flags=fitz.TEXT_PRESERVE_WHITESPACE)
+        text_dict = page.get_text("dict", flags=pymupdf.TEXT_PRESERVE_WHITESPACE)
         native_lines = []
         native_style_lines = []
         for block in text_dict.get("blocks", []):
