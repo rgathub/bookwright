@@ -104,6 +104,7 @@ settings such as the language or device starts fresh.
 |---|---|
 | `--chapter-overrides chapters.json` | Set chapter titles by page number |
 | `--repeated-header-action filter` | Remove running headers |
+| `--layout preserve` | Keep the PDF's line breaks within paragraphs, as for poems or recipes (default: `compact`, which joins the lines) |
 | `--quality N`, `--max-size WxH` | Set image quality and size (default: 85, 1200x1200) |
 | `--workers N` | Process pages in parallel, for a single PDF |
 | `--progress-bar` | Show a progress bar; needs `tqdm` |

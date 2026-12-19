@@ -138,6 +138,7 @@ class OCRMixin:
 
             height = image_size[1] if image_size else page.rect.height
             body = []
+            body_boxes = []
             headers = []
             confidence_values = []
             for result in results:
@@ -166,6 +167,7 @@ class OCRMixin:
                     headers.append((top, bbox[0][0], text))
                 else:
                     body.append((top, bbox[0][0], text))
+                    body_boxes.append((center_y, bottom - top, body[-1]))
 
             headers.sort(key=lambda item: (item[0], item[1]))
             body.sort(key=lambda item: (item[0], item[1]))
@@ -174,10 +176,13 @@ class OCRMixin:
                 for item in headers
                 if len(item[2]) <= 80 and len(item[2].split()) <= 10
             ][:1]
-            grouped_body = self._group_ocr_lines(body, height)
+            if self.layout == "preserve":
+                line_data = self._split_ocr_lines(body_boxes)
+            else:
+                line_data = self._group_ocr_line_data(body, height)
             self._last_ocr_segments = [
                 (top * page.rect.height / max(1, height), text)
-                for top, text in self._group_ocr_line_data(body, height)
+                for top, text in line_data
             ]
             self._record_ocr_success(
                 page_num,
@@ -186,7 +191,7 @@ class OCRMixin:
                 retried=should_retry,
             )
             return (
-                "\n".join(grouped_body),
+                "\n".join(text for _top, text in line_data),
                 "\n".join(item[2] for item in header_candidates),
             )
         except Exception as exc:
@@ -328,15 +333,6 @@ class OCRMixin:
         return ImageEnhance.Contrast(gray).enhance(1.15)
 
 
-    def _group_ocr_lines(
-        self, items: list[tuple[float, float, str]], image_height: float
-    ) -> list[str]:
-        """Group OCR words into reading-order lines and paragraphs."""
-        return [
-            text for _top, text in self._group_ocr_line_data(items, image_height)
-        ]
-
-
     def _group_ocr_line_data(
         self, items: list[tuple[float, float, str]], image_height: float
     ) -> list[tuple[float, str]]:
@@ -350,13 +346,39 @@ class OCRMixin:
                 lines.append([item])
             else:
                 lines[-1].append(item)
-        return [
-            (
-                min(part[0] for part in line),
-                " ".join(part[2] for part in sorted(line, key=lambda value: value[1])),
-            )
-            for line in lines
-        ]
+        return [self._join_ocr_line(line) for line in lines]
+
+
+    @staticmethod
+    def _join_ocr_line(line: list[tuple[float, float, str]]) -> tuple[float, str]:
+        """Join the words of one line from left to right."""
+        return (
+            min(part[0] for part in line),
+            " ".join(part[2] for part in sorted(line, key=lambda value: value[1])),
+        )
+
+
+    def _split_ocr_lines(
+        self, boxes: list[tuple[float, float, tuple[float, float, str]]]
+    ) -> list[tuple[float, str]]:
+        """Separate every visual line, however tightly the lines are spaced.
+
+        Each box is its vertical center, its height and its (top, left, text).
+        """
+        if not boxes:
+            return []
+        boxes = sorted(boxes, key=lambda box: box[0])
+        # Text on one line shares a center; the next line is about a height away.
+        tolerance = sorted(box[1] for box in boxes)[len(boxes) // 2] / 2
+        lines = []
+        line_center = None
+        for center, _height, item in boxes:
+            if line_center is None or center - line_center > tolerance:
+                lines.append([item])
+                line_center = center
+            else:
+                lines[-1].append(item)
+        return [self._join_ocr_line(line) for line in lines]
 
 
     def _ocr_cache_file(self, page_num: int | None) -> Path | None:
