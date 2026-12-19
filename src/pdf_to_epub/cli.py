@@ -31,9 +31,9 @@ def main() -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python pdf_to_epub.py -i document.pdf -o output.epub
-  python pdf_to_epub.py -i doc1.pdf doc2.pdf doc3.pdf -o merged.epub
-  python pdf_to_epub.py -i input.pdf --quality 90 --max-size 800x600
+  pdf-to-epub -i document.pdf -o output.epub
+  pdf-to-epub -i doc1.pdf doc2.pdf doc3.pdf -o merged.epub
+  pdf-to-epub -i input.pdf --quality 90 --max-size 800x600
         """,
     )
 

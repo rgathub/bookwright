@@ -1,86 +1,133 @@
-# PDF to EPUB
+# Bookwright
 
-Modular Python code for converting PDF documents to EPUB files.
+Bookwright has two command-line tools for converting PDF files:
 
-## Requirements
+- `pdf-to-epub` makes reflowable EPUB books, with optional OCR for scanned pages.
+- `pdf-to-cbz` makes CBZ comic archives, with one image per page.
 
-- Python 3.11 or newer
-- `pymupdf`
-- `ebooklib`
-- `Pillow`
-- `easyocr` and its dependencies for OCR-enabled conversion
-- `numpy` (required by EasyOCR)
-- CUDA-enabled `torch`, `torchvision`, and `torchaudio` for GPU OCR
-- `defusedxml` for safe EPUB XML validation
-
-The `requirements.txt` file installs all GPU-accelerated PyTorch dependencies.
-Use a compatible NVIDIA driver, or replace the PyTorch index URL with the
-CUDA version appropriate for the target machine. `requirements-cpu.txt`
-installs OCR without CUDA-specific PyTorch wheels.
+`pdf-to-epub` is also available as a Python library.
 
 ## Setup
 
-Create and activate the virtual environment from the repository directory:
+You need Python 3.11 or newer. Clone the repository and create a virtual
+environment:
 
 ```powershell
-cd D:\Code\pdf_to_epub
+git clone https://github.com/rgathub/bookwright.git
+cd bookwright
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
 ```
 
-For a normal package installation, install the project itself:
+Then choose one of these:
+
+| You want | Run |
+|---|---|
+| OCR on an NVIDIA GPU | `python -m pip install -r requirements.txt` |
+| OCR on the CPU | `python -m pip install -r requirements-cpu.txt` |
+| No OCR | Nothing here; go to the next step |
+
+Finally, install the project itself, which adds both commands:
 
 ```powershell
 python -m pip install .
 ```
 
-For CPU-only OCR (no GPU PyTorch), use:
+Use `python -m pip install -e .` instead if you plan to edit the code.
+
+The GPU requirements pin PyTorch builds for CUDA 13.2, so your NVIDIA driver must
+support that version. `requirements-gpu.txt` is the same as `requirements.txt`
+without the progress bar package.
+
+> **Note:** install from this repository, not with `pip install pdf-to-epub`. The
+> `pdf-to-epub` package on PyPI is a different project.
+
+Check your setup, including OCR and GPU support:
 
 ```powershell
-python -m pip install -r requirements-cpu.txt
+pdf-to-epub --preflight
 ```
 
-## Usage
+If you skipped the OCR packages, add `--no-ocr`.
 
-### Command-line Examples
+## Convert to EPUB
 
-```powershell
-python -m pdf_to_epub --help
-python -m pdf_to_epub -i input.pdf -o output.epub --no-ocr
-python -m pdf_to_epub.self_check
-```
-
-After installation, the equivalent console command is:
+Convert a PDF that already contains text:
 
 ```powershell
 pdf-to-epub -i input.pdf -o output.epub --no-ocr
 ```
 
-Run OCR on a CUDA-capable NVIDIA GPU:
+Convert a scanned PDF using the GPU, check the result and save a report:
 
 ```powershell
-python -m pdf_to_epub `
-  -i input.pdf `
-  -o output.epub `
-  --ocr `
-  --ocr-device cuda `
-  --validate `
-  --report conversion-report.json
+pdf-to-epub -i input.pdf -o output.epub --ocr-device cuda --validate --report report.json
 ```
 
-Use `--ocr-device cpu` for CPU OCR. Use `--no-ocr` when the PDF already
-contains extractable text and OCR is unnecessary.
+Merge several PDFs into one EPUB:
 
-OCR text with a confidence below 0.4 is dropped. Use
-`--ocr-confidence-threshold` to change this, or set it to 0 to keep everything.
-If `--ocr-confidence` is also set, the stricter of the two applies.
+```powershell
+pdf-to-epub -i part1.pdf part2.pdf -o merged.epub
+```
 
-### Comic Archives (CBZ)
+An existing output file is replaced, but only once the new one is complete and
+has passed validation, if enabled. The command exits with status 1 if the
+conversion fails. You can also run it as `python -m pdf_to_epub`.
 
-`pdf-to-cbz` renders each page as an image and writes a `.cbz` beside each
-PDF. Give it one PDF, or a folder to search recursively:
+### OCR
+
+OCR is on by default and runs only on pages without enough readable text.
+
+| Option | Effect |
+|---|---|
+| `--no-ocr` | Turn OCR off |
+| `--ocr-device auto\|cpu\|cuda` | Choose the device (default: `auto`) |
+| `--ocr-lang en+hi` | Set the EasyOCR language codes (default: `en`) |
+| `--ocr-confidence-threshold N` | Drop text below this confidence (default: 0.4) |
+| `--ocr-preprocess` | Increase contrast before OCR |
+| `--keep-scan-images` | Keep the page scans alongside the recognized text |
+
+If faint text is missing from the EPUB, lower the confidence threshold; 0 keeps
+everything. If `--ocr-confidence` is also set, the stricter of the two applies.
+
+**Known issue:** `--resume` and `--ocr-cache-dir`, which should save OCR results
+for reuse, do not work at the moment. The results are not saved, so OCR runs
+again each time.
+
+### Other options
+
+| Option | Effect |
+|---|---|
+| `--chapter-overrides chapters.json` | Set chapter titles by page number |
+| `--repeated-header-action filter` | Remove running headers |
+| `--quality N`, `--max-size WxH` | Set image quality and size (default: 85, 1200x1200) |
+| `--workers N` | Process pages in parallel, for a single PDF |
+| `--progress-bar` | Show a progress bar; needs `tqdm` |
+| `--config settings.json` | Load options from a file |
+
+Parallel workers are limited to 4 without OCR and 2 with CPU OCR. GPU and `auto`
+OCR always process one page at a time.
+
+A chapter overrides file maps page numbers to titles:
+
+```json
+{"1": "Introduction", "12": "Chapter One"}
+```
+
+A config file uses the long option names with underscores. Options given on the
+command line take priority:
+
+```json
+{"ocr_device": "cuda", "quality": 90, "validate": true}
+```
+
+Run `pdf-to-epub --help` for every option.
+
+## Convert to CBZ
+
+`pdf-to-cbz` writes a `.cbz` beside each PDF. Give it one PDF, or a folder to
+search recursively:
 
 ```powershell
 pdf-to-cbz "C:\Comics\book.pdf"
@@ -88,113 +135,88 @@ pdf-to-cbz "C:\Comics" --workers 8
 pdf-to-cbz "C:\Comics" --format jpeg --quality 90 --dpi 200
 ```
 
-Pages are 300 DPI PNG images by default; JPEG gives smaller files. PDFs that
-already have a CBZ are skipped unless you pass `--overwrite`. An existing
-`.cbz` that is not a valid ZIP file counts as a failure and is left alone, since
-it may be a misnamed RAR comic.
+Pages are 300 DPI PNG images by default; JPEG gives smaller files. Four PDFs are
+converted at a time unless you set `--workers`.
 
-The command exits with status 1 if any file fails. Ctrl+C stops the batch,
-prints a summary and exits with status 130. It can also be run as
+PDFs that already have a CBZ are skipped. `--overwrite` replaces every existing
+CBZ for the PDFs it finds. Without it, an existing `.cbz` that is not a valid ZIP
+file counts as a failure and is left alone, since it may be a misnamed RAR comic.
+
+The command exits with status 1 if any file fails. Ctrl+C stops the batch, prints
+a summary and exits with status 130. You can also run it as
 `python -m pdf_to_epub.cbz_cli`.
 
-### Progress Bar
-
-Enable a visual progress bar during conversion:
-
-```powershell
-python -m pdf_to_epub -i input.pdf -o output.epub --progress-bar
-```
-
-The progress bar shows real-time conversion progress with elapsed time,
-remaining pages, and throughput rate. It automatically closes when complete.
-
-### Installation Options
-
-Install the progress bar dependency explicitly:
-
-```powershell
-python -m pip install tqdm
-```
-
-Or use the optional dependency group:
-
-```powershell
-python -m pip install pdf-to-epub[progress]
-```
-
-The `--progress-bar` option is available by default when tqdm is installed.
-
-The modular API is available through `PDFToEPUBConverter` and
-`ConversionOptions`:
+## Use it from Python
 
 ```python
 from pdf_to_epub import ConversionOptions, PDFToEPUBConverter
 
-options = ConversionOptions(ocr_enabled=False)
-converter = PDFToEPUBConverter(**options.as_kwargs())
+
+def show_progress(event):
+    print(f"Page {event['page']} of {event['pages']}")
+
+
+options = ConversionOptions(ocr_enabled=False, progress_callback=show_progress)
+converter = PDFToEPUBConverter(options=options)
+succeeded = converter.convert("input.pdf", "output.epub")
 ```
 
-Library callers can receive structured page-progress events:
-
-```python
-events = []
-options = ConversionOptions(
-    ocr_enabled=False,
-    progress_callback=events.append,
-)
-```
-
-The orchestrator also emits standard-library logging records through the
+`convert` returns `False` if the conversion fails. Log messages go to the
 `pdf_to_epub.orchestrator` logger.
 
-## Project layout
+To make a CBZ, which returns the number of pages or raises an exception:
 
-- `src\pdf_to_epub\config.py` - conversion options and chapter override parsing
-- `src\pdf_to_epub\ocr.py` - OCR and cache service boundary
-- `src\pdf_to_epub\pdf_pages.py` - lazy PDF page extraction
-- `src\pdf_to_epub\epub_content.py` - EPUB writing boundary
-- `src\pdf_to_epub\validation.py` - structural EPUB diagnostics
-- `src\pdf_to_epub\orchestrator.py` - conversion API and lifecycle coordination
-- `src\pdf_to_epub\cli.py` - command-line adapter
-- `src\pdf_to_epub\cbz.py` - PDF page rendering to CBZ archives
-- `src\pdf_to_epub\cbz_cli.py` - `pdf-to-cbz` batch command
-- `src\pdf_to_epub\_engine.py` - backward-compatible exports for the modular implementation
-- `src\pdf_to_epub\reference.py` - legacy compatibility loader for the engine shim
-- `src\pdf_to_epub\self_check.py` - package self-check entry point
-- `pyproject.toml` - build metadata and console-script configuration
+```python
+from pdf_to_epub.cbz import convert_pdf_to_cbz
 
-## Validation
+pages = convert_pdf_to_cbz("input.pdf", "output.cbz", dpi=200, image_format="jpeg")
+```
 
-The modular converter was tested against the PDF in `test\` using CUDA OCR.
-The 348-page conversion completed successfully with 348 OCR pages, zero OCR
-failures, and one low-confidence retry. The generated EPUB passed structural
-validation with zero errors and warnings, a clean ZIP integrity check, and a
-valid EPUB mimetype.
+## Development
 
-Conversions write to a temporary file in the destination directory and
-replace the requested output only after writing and optional validation
-complete successfully.
+Run the tests, which need no OCR packages or GPU:
 
-## Building a wheel
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Build the wheel and source archive into `dist\`:
 
 ```powershell
 python -m pip install build
 python -m build
 ```
 
-The distributable wheel and source archive are written to `dist\`.
+GitHub Actions runs the tests and the build on Windows for every push and pull
+request. It does not test OCR.
 
-The package version is defined in `src\pdf_to_epub\_version.py`. Tagging a
-commit such as `v0.1.0` triggers the PyPI release workflow; configure PyPI
-trusted publishing for the repository before creating a release tag.
+### Project layout
 
-## Testing
+Everything is in `src\pdf_to_epub\`:
 
-Run the dependency-light test suite:
+| File | Purpose |
+|---|---|
+| `cli.py` | `pdf-to-epub` command |
+| `orchestrator.py` | EPUB conversion API and overall flow |
+| `config.py` | Conversion options and temporary output files |
+| `pdf_pages.py` | PDF text and image extraction |
+| `ocr.py` | EasyOCR, retries and caching |
+| `epub_content.py` | EPUB content and assembly |
+| `validation.py` | EPUB checks |
+| `cbz_cli.py` | `pdf-to-cbz` command |
+| `cbz.py` | CBZ conversion |
+| `self_check.py` | Quick check that the package loads |
+| `_engine.py`, `reference.py` | Support for older imports |
 
-```powershell
-python -m unittest discover -s tests -v
-```
+### Releases
 
-GitHub Actions runs these tests and builds the distributions on Windows for
-every push and pull request.
+The version is set in `src\pdf_to_epub\_version.py`. Pushing a `v*` tag starts a
+workflow that publishes to PyPI.
+
+**Do not push a release tag yet:** the name `pdf-to-epub` in `pyproject.toml`
+belongs to another project on PyPI. Choose a different name and set up trusted
+publishing first.
+
+## License
+
+[MIT](LICENSE)
