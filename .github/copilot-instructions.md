@@ -1,8 +1,9 @@
-# Copilot instructions for `pdf_to_epub`
+# Copilot instructions for Bookwright
 
 ## Project shape
 
-This is a Python 3.11+ `src`-layout package that converts PDFs to EPUBs. The
+This is a Python 3.11+ `src`-layout package, `pdf_to_epub`, that converts PDFs
+to EPUB and CBZ files. The
 public API is `PDFToEPUBConverter` plus `ConversionOptions` from
 `pdf_to_epub.__init__`; the CLI is exposed both as `python -m pdf_to_epub` and
 the `pdf-to-epub` console script.
