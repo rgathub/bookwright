@@ -138,7 +138,6 @@ class OCRMixin:
 
             height = image_size[1] if image_size else page.rect.height
             body = []
-            body_boxes = []
             headers = []
             confidence_values = []
             for result in results:
@@ -166,20 +165,15 @@ class OCRMixin:
                 if center_y <= height * 0.18:
                     headers.append((top, bbox[0][0], text))
                 else:
-                    body.append((top, bbox[0][0], text))
-                    body_boxes.append((center_y, bottom - top, body[-1]))
+                    body.append((center_y, bottom - top, (top, bbox[0][0], text)))
 
             headers.sort(key=lambda item: (item[0], item[1]))
-            body.sort(key=lambda item: (item[0], item[1]))
             header_candidates = [
                 item
                 for item in headers
                 if len(item[2]) <= 80 and len(item[2].split()) <= 10
             ][:1]
-            if self.layout == "preserve":
-                line_data = self._split_ocr_lines(body_boxes)
-            else:
-                line_data = self._group_ocr_line_data(body, height)
+            line_data = self._split_ocr_lines(body)
             self._last_ocr_segments = [
                 (top * page.rect.height / max(1, height), text)
                 for top, text in line_data
@@ -331,22 +325,6 @@ class OCRMixin:
         gray = ImageOps.grayscale(image)
         gray = ImageOps.autocontrast(gray)
         return ImageEnhance.Contrast(gray).enhance(1.15)
-
-
-    def _group_ocr_line_data(
-        self, items: list[tuple[float, float, str]], image_height: float
-    ) -> list[tuple[float, str]]:
-        """Group OCR words while retaining each line's visual position."""
-        if not items:
-            return []
-        line_height = max(8.0, image_height * 0.025)
-        lines: list[list[tuple[float, float, str]]] = []
-        for item in items:
-            if not lines or abs(item[0] - lines[-1][0][0]) > line_height:
-                lines.append([item])
-            else:
-                lines[-1].append(item)
-        return [self._join_ocr_line(line) for line in lines]
 
 
     @staticmethod

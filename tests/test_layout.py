@@ -102,7 +102,7 @@ class LayoutTests(unittest.TestCase):
             self.paragraphs(content[0]), ["two pounds of flour|one egg"]
         )
 
-    def test_ocr_lines(self):
+    def test_tightly_spaced_ocr_lines_stay_in_order(self):
         # Fifteen points apart, with one line detected as two boxes.
         def detection(left, top, text):
             right = left + 200
@@ -115,12 +115,16 @@ class LayoutTests(unittest.TestCase):
             detection(71, 216, "while fishermen"),
             detection(70, 230, LINES[2]),
         ]
-        content, _toc, _stats = self.convert(
-            "preserve", lambda _page, _number: None, results=results
-        )
-        self.assertEqual(self.paragraphs(content[0]), ["|".join(ESCAPED[:3])])
+        for layout, separator in (("compact", " "), ("preserve", "|")):
+            with self.subTest(layout):
+                content, _toc, _stats = self.convert(
+                    layout, lambda _page, _number: None, results=results
+                )
+                self.assertEqual(
+                    self.paragraphs(content[0]), [separator.join(ESCAPED[:3])]
+                )
 
-    def test_ocr_output_for_compact_is_unchanged(self):
+    def test_compact_joins_widely_spaced_ocr_lines(self):
         def detection(top, text):
             box = [[72, top], [400, top], [400, top + 14], [72, top + 14]]
             return [box, text, 0.9]
