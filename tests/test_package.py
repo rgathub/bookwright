@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,6 +27,7 @@ class PackageTests(unittest.TestCase):
         self.assertIn("torchvision", result["optional"])
         self.assertIn("cuda_available", result)
 
+    @unittest.skipUnless(os.name == "nt", "only Windows paths ignore case")
     def test_path_comparison_is_case_insensitive(self):
         self.assertTrue(_same_path(r"C:\Books\Input.pdf", r"c:\books\INPUT.PDF"))
 
