@@ -37,7 +37,7 @@ class OCRMixin:
     """EasyOCR implementation mixed into the conversion orchestrator."""
 
     def _ocr_page(self, page, page_num: int | None = None) -> tuple[str, str]:
-        """Run EasyOCR and separate top headers from body text."""
+        """Run EasyOCR and separate a running header from body text."""
         self._last_ocr_segments = []
         cache_file = self._ocr_cache_file(page_num)
         cached_payload = self._load_ocr_cache(cache_file)
@@ -137,8 +137,7 @@ class OCRMixin:
                     self._save_ocr_cache(cache_file, results, image_size)
 
             height = image_size[1] if image_size else page.rect.height
-            body = []
-            headers = []
+            boxes = []
             confidence_values = []
             for result in results:
                 if len(result) < 3:
@@ -162,18 +161,14 @@ class OCRMixin:
                     or self._looks_like_page_number_fragment(text)
                 ):
                     continue
-                if center_y <= height * 0.18:
-                    headers.append((top, bbox[0][0], text))
-                else:
-                    body.append((center_y, bottom - top, (top, bbox[0][0], text)))
+                boxes.append((center_y, bottom - top, (top, bbox[0][0], text)))
 
-            headers.sort(key=lambda item: (item[0], item[1]))
-            header_candidates = [
-                item
-                for item in headers
-                if len(item[2]) <= 80 and len(item[2].split()) <= 10
-            ][:1]
-            line_data = self._split_ocr_lines(body)
+            rows = self._split_ocr_rows(boxes)
+            header = self._ocr_running_header(rows, height)
+            line_data = [
+                self._join_ocr_line([box[2] for box in row])
+                for row in (rows[1:] if header else rows)
+            ]
             self._last_ocr_segments = [
                 (top * page.rect.height / max(1, height), text)
                 for top, text in line_data
@@ -186,7 +181,7 @@ class OCRMixin:
             )
             return (
                 "\n".join(text for _top, text in line_data),
-                "\n".join(item[2] for item in header_candidates),
+                header,
             )
         except Exception as exc:
             raise RuntimeError(
@@ -336,9 +331,27 @@ class OCRMixin:
         )
 
 
-    def _split_ocr_lines(
-        self, boxes: list[tuple[float, float, tuple[float, float, str]]]
-    ) -> list[tuple[float, str]]:
+    def _ocr_running_header(self, rows: list[list[tuple]], height: float) -> str:
+        """Return the first row's text if it is a running header, or nothing."""
+        if not rows or rows[0][0][0] > height * 0.18:
+            return ""
+        items = [box[2] for box in rows[0]]
+        title = [item for item in items if not self._looks_like_page_number(item[2])]
+        _top, text = self._join_ocr_line(title or items)
+        if len(text) > 80 or len(text.split()) > 10:
+            return ""
+        if title and len(rows) > 1:
+            # A line followed this closely by another is the start of the text.
+            heights = sorted(box[1] for row in rows for box in row)
+            if rows[1][0][0] - rows[0][0][0] <= heights[len(heights) // 2] * 2:
+                return ""
+        return text
+
+
+    @staticmethod
+    def _split_ocr_rows(
+        boxes: list[tuple[float, float, tuple[float, float, str]]]
+    ) -> list[list[tuple[float, float, tuple[float, float, str]]]]:
         """Separate every visual line, however tightly the lines are spaced.
 
         Each box is its vertical center, its height and its (top, left, text).
@@ -348,15 +361,13 @@ class OCRMixin:
         boxes = sorted(boxes, key=lambda box: box[0])
         # Text on one line shares a center; the next line is about a height away.
         tolerance = sorted(box[1] for box in boxes)[len(boxes) // 2] / 2
-        lines = []
-        line_center = None
-        for center, _height, item in boxes:
-            if line_center is None or center - line_center > tolerance:
-                lines.append([item])
-                line_center = center
+        rows = []
+        for box in boxes:
+            if not rows or box[0] - rows[-1][0][0] > tolerance:
+                rows.append([box])
             else:
-                lines[-1].append(item)
-        return [self._join_ocr_line(line) for line in lines]
+                rows[-1].append(box)
+        return rows
 
 
     def _ocr_cache_file(self, page_num: int | None) -> Path | None:
