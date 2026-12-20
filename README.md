@@ -40,7 +40,7 @@ The GPU requirements pin PyTorch builds for CUDA 13.2, so your NVIDIA driver mus
 support that version. `requirements-gpu.txt` is the same as `requirements.txt`
 without the progress bar package.
 
-> **Note:** install from this repository, not with `pip install pdf-to-epub`. The
+> **Note:** Bookwright is not on PyPI yet, so install it from this repository. The
 > `pdf-to-epub` package on PyPI is a different project.
 
 Check your setup, including OCR and GPU support:
@@ -210,12 +210,13 @@ Everything is in `src\pdf_to_epub\`:
 
 ### Releases
 
-The version is set in `src\pdf_to_epub\_version.py`. Pushing a `v*` tag starts a
-workflow that publishes to PyPI.
+The version is set in `src\pdf_to_epub\_version.py`. Pushing a matching tag, such
+as `v0.1.0`, runs the tests and publishes the package to PyPI as `bookwright`.
+PyPI does not allow a published version to be replaced.
 
-**Do not push a release tag yet:** the name `pdf-to-epub` in `pyproject.toml`
-belongs to another project on PyPI. Choose a different name and set up trusted
-publishing first.
+Before the first release, add a trusted publisher on PyPI for the project
+`bookwright`, with owner `rgathub`, repository `bookwright`, workflow
+`release.yml` and environment `pypi`.
 
 ## License
 

@@ -3,9 +3,9 @@ requires = ["setuptools>=84.2.1", "wheel>=0.48.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pdf-to-epub"
+name = "bookwright"
 dynamic = ["version"]
-description = "Convert PDF documents to EPUB files"
+description = "Convert PDF documents to EPUB books and CBZ comic archives"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
