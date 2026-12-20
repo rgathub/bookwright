@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from io import BytesIO
 from pathlib import Path
@@ -14,7 +15,11 @@ try:
 except ImportError:
     Image = ImageEnhance = ImageOps = None
 
-from .config import _DECOMPRESSION_ERRORS
+from .config import (
+    _DECOMPRESSION_ERRORS,
+    _discard_temporary_output,
+    _temporary_output_path,
+)
 
 
 class OCRService:
@@ -32,15 +37,14 @@ class OCRMixin:
     """EasyOCR implementation mixed into the conversion orchestrator."""
 
     def _ocr_page(self, page, page_num: int | None = None) -> tuple[str, str]:
-        """Run EasyOCR and separate top headers from body text."""
+        """Run EasyOCR and separate a running header from body text."""
         self._last_ocr_segments = []
         cache_file = self._ocr_cache_file(page_num)
         cached_payload = self._load_ocr_cache(cache_file)
         if cached_payload is not None:
-            self._stats["ocr_cache_hits"] += 1
-            results, cached_size = cached_payload
+            results, cached_size, cached_retry_dpi = cached_payload
         else:
-            cached_size = None
+            cached_size = cached_retry_dpi = None
         if cached_payload is None:
             try:
                 import easyocr
@@ -95,6 +99,8 @@ class OCRMixin:
                 self.ocr_retry
                 and bool(confidence_values)
                 and average_confidence < self.ocr_retry_confidence
+                # The cached results may already come from this same retry.
+                and cached_retry_dpi != self.ocr_retry_dpi
             )
             if should_retry:
                 if cached_payload is not None:
@@ -129,11 +135,14 @@ class OCRMixin:
                 )
                 cache_hit = False
                 if cache_file:
-                    self._save_ocr_cache(cache_file, results, image_size)
+                    self._save_ocr_cache(
+                        cache_file, results, image_size, self.ocr_retry_dpi
+                    )
+            if cache_hit:
+                self._stats["ocr_cache_hits"] += 1
 
             height = image_size[1] if image_size else page.rect.height
-            body = []
-            headers = []
+            boxes = []
             confidence_values = []
             for result in results:
                 if len(result) < 3:
@@ -157,22 +166,17 @@ class OCRMixin:
                     or self._looks_like_page_number_fragment(text)
                 ):
                     continue
-                if center_y <= height * 0.18:
-                    headers.append((top, bbox[0][0], text))
-                else:
-                    body.append((top, bbox[0][0], text))
+                boxes.append((center_y, bottom - top, (top, bbox[0][0], text)))
 
-            headers.sort(key=lambda item: (item[0], item[1]))
-            body.sort(key=lambda item: (item[0], item[1]))
-            header_candidates = [
-                item
-                for item in headers
-                if len(item[2]) <= 80 and len(item[2].split()) <= 10
-            ][:1]
-            grouped_body = self._group_ocr_lines(body, height)
+            rows = self._split_ocr_rows(boxes)
+            header = self._ocr_running_header(rows, height)
+            line_data = [
+                self._join_ocr_line([box[2] for box in row])
+                for row in (rows[1:] if header else rows)
+            ]
             self._last_ocr_segments = [
                 (top * page.rect.height / max(1, height), text)
-                for top, text in self._group_ocr_line_data(body, height)
+                for top, text in line_data
             ]
             self._record_ocr_success(
                 page_num,
@@ -181,8 +185,8 @@ class OCRMixin:
                 retried=should_retry,
             )
             return (
-                "\n".join(grouped_body),
-                "\n".join(item[2] for item in header_candidates),
+                "\n".join(text for _top, text in line_data),
+                header,
             )
         except Exception as exc:
             raise RuntimeError(
@@ -323,35 +327,52 @@ class OCRMixin:
         return ImageEnhance.Contrast(gray).enhance(1.15)
 
 
-    def _group_ocr_lines(
-        self, items: list[tuple[float, float, str]], image_height: float
-    ) -> list[str]:
-        """Group OCR words into reading-order lines and paragraphs."""
-        return [
-            text for _top, text in self._group_ocr_line_data(items, image_height)
-        ]
+    @staticmethod
+    def _join_ocr_line(line: list[tuple[float, float, str]]) -> tuple[float, str]:
+        """Join the words of one line from left to right."""
+        return (
+            min(part[0] for part in line),
+            " ".join(part[2] for part in sorted(line, key=lambda value: value[1])),
+        )
 
 
-    def _group_ocr_line_data(
-        self, items: list[tuple[float, float, str]], image_height: float
-    ) -> list[tuple[float, str]]:
-        """Group OCR words while retaining each line's visual position."""
-        if not items:
+    def _ocr_running_header(self, rows: list[list[tuple]], height: float) -> str:
+        """Return the first row's text if it is a running header, or nothing."""
+        if not rows or rows[0][0][0] > height * 0.18:
+            return ""
+        items = [box[2] for box in rows[0]]
+        title = [item for item in items if not self._looks_like_page_number(item[2])]
+        _top, text = self._join_ocr_line(title or items)
+        if len(text) > 80 or len(text.split()) > 10:
+            return ""
+        if title and len(rows) > 1:
+            # A line followed this closely by another is the start of the text.
+            heights = sorted(box[1] for row in rows for box in row)
+            if rows[1][0][0] - rows[0][0][0] <= heights[len(heights) // 2] * 2:
+                return ""
+        return text
+
+
+    @staticmethod
+    def _split_ocr_rows(
+        boxes: list[tuple[float, float, tuple[float, float, str]]]
+    ) -> list[list[tuple[float, float, tuple[float, float, str]]]]:
+        """Separate every visual line, however tightly the lines are spaced.
+
+        Each box is its vertical center, its height and its (top, left, text).
+        """
+        if not boxes:
             return []
-        line_height = max(8.0, image_height * 0.025)
-        lines: list[list[tuple[float, float, str]]] = []
-        for item in items:
-            if not lines or abs(item[0] - lines[-1][0][0]) > line_height:
-                lines.append([item])
+        boxes = sorted(boxes, key=lambda box: box[0])
+        # Text on one line shares a center; the next line is about a height away.
+        tolerance = sorted(box[1] for box in boxes)[len(boxes) // 2] / 2
+        rows = []
+        for box in boxes:
+            if not rows or box[0] - rows[-1][0][0] > tolerance:
+                rows.append([box])
             else:
-                lines[-1].append(item)
-        return [
-            (
-                min(part[0] for part in line),
-                " ".join(part[2] for part in sorted(line, key=lambda value: value[1])),
-            )
-            for line in lines
-        ]
+                rows[-1].append(box)
+        return rows
 
 
     def _ocr_cache_file(self, page_num: int | None) -> Path | None:
@@ -374,34 +395,58 @@ class OCRMixin:
 
 
     def _load_ocr_cache(self, cache_file: Path | None):
-        """Load cached EasyOCR results, if resume mode and valid JSON are enabled."""
+        """Load cached results, their image size and the DPI of any OCR retry."""
         if not self.resume or not cache_file or not cache_file.is_file():
             return None
         try:
             with cache_file.open("r", encoding="utf-8") as handle:
                 cached = json.load(handle)
             if isinstance(cached, list):
-                return cached, None
+                return cached, None, None
             if isinstance(cached, dict) and isinstance(cached.get("results"), list):
                 size = cached.get("image_size")
-                return cached["results"], size if isinstance(size, list) else None
+                return (
+                    cached["results"],
+                    size if isinstance(size, list) else None,
+                    cached.get("retry_dpi"),
+                )
             return None
         except (OSError, ValueError, TypeError):
             return None
 
 
-    def _save_ocr_cache(self, cache_file: Path, results, image_size) -> None:
+    def _save_ocr_cache(
+        self, cache_file: Path, results, image_size, retry_dpi: int | None = None
+    ) -> None:
         """Persist OCR results without making caching a conversion requirement."""
+        temporary = None
         try:
             cache_file.parent.mkdir(parents=True, exist_ok=True)
             serializable = [
-                [bbox, str(text), float(confidence)]
+                [
+                    # EasyOCR returns numpy coordinates, which json cannot encode.
+                    [[float(x), float(y)] for x, y in bbox],
+                    str(text),
+                    float(confidence),
+                ]
                 for bbox, text, confidence in results
             ]
-            with cache_file.open("w", encoding="utf-8") as handle:
-                json.dump({"image_size": list(image_size), "results": serializable}, handle)
+            temporary = _temporary_output_path(cache_file)
+            with temporary.open("w", encoding="utf-8") as handle:
+                json.dump(
+                    {
+                        "image_size": list(image_size),
+                        "retry_dpi": retry_dpi,
+                        "results": serializable,
+                    },
+                    handle,
+                )
+            os.replace(temporary, cache_file)
+            temporary = None
         except (OSError, TypeError, ValueError):
             print(f"Warning: Could not save OCR cache: {cache_file}")
+        finally:
+            _discard_temporary_output(temporary)
 
 
     def _ocr_languages(self) -> list[str]:

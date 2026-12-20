@@ -249,6 +249,10 @@ class PDFPageMixin:
                 current = item
             else:
                 current["text"] = f"{previous} {text}"
+                current["lines"] = [
+                    *current.get("lines", []),
+                    *item.get("lines", []),
+                ]
         if current is not None:
             result.append(current)
         for item in result:
@@ -256,6 +260,21 @@ class PDFPageMixin:
                 self._merge_hyphenated_lines(str(item["text"]).splitlines())
             )
         return result
+
+
+    def _preserved_line_text(self, segment: dict[str, object]) -> list[str]:
+        """Return a segment's text split where the PDF breaks its lines."""
+        rows = []
+        previous = None
+        for top, bottom, text in segment.get("lines", []):
+            # One visual line can be extracted as several side-by-side pieces.
+            if previous and top < (previous[0] + previous[1]) / 2 < bottom:
+                rows[-1] = f"{rows[-1]} {text}"
+            else:
+                rows.append(text)
+            previous = (top, bottom)
+        rows = [self._repair_ocr_line(row) for row in rows]
+        return [row for row in rows if row] or [str(segment["text"])]
 
 
     def _group_positioned_lines(
@@ -271,6 +290,16 @@ class PDFPageMixin:
         self, lines: list[tuple[float, float, float, str]]
     ) -> list[tuple[float, str]]:
         """Group nearby PDF lines while retaining each group's vertical position."""
+        return [
+            (min(item[0] for item in group), " ".join(item[3] for item in group))
+            for group in self._split_positioned_lines(lines)
+        ]
+
+
+    def _split_positioned_lines(
+        self, lines: list[tuple[float, float, float, str]]
+    ) -> list[list[tuple[float, float, float, str]]]:
+        """Split ordered PDF lines into groups of nearby lines."""
         if not lines:
             return []
         grouped = []
@@ -285,14 +314,10 @@ class PDFPageMixin:
                 current.append(line)
                 heights.append(height)
             else:
-                grouped.append(
-                    (min(item[0] for item in current), " ".join(item[3] for item in current))
-                )
+                grouped.append(current)
                 current = [line]
                 heights = [height]
-        grouped.append(
-            (min(item[0] for item in current), " ".join(item[3] for item in current))
-        )
+        grouped.append(current)
         return grouped
 
 
@@ -346,6 +371,10 @@ class PDFPageMixin:
             native_style_lines,
             page.rect.height,
         )
+        for segment, group in zip(
+            semantic_segments, self._split_positioned_lines(native_lines)
+        ):
+            segment["lines"] = [(line[0], line[2], line[3]) for line in group]
         semantic_segments = self._merge_semantic_paragraphs(semantic_segments)
         text_segments = [
             (segment["top"], str(segment["text"])) for segment in semantic_segments
@@ -367,9 +396,18 @@ class PDFPageMixin:
                         self._last_ocr_segments
                         or [(page.rect.height * 0.2, ocr_text)]
                     )
+                    segment_lines = [
+                        segment["lines"] for segment in semantic_segments
+                    ]
+                    segment_lines.extend(
+                        [(top, top, text)]
+                        for top, text in text_segments[len(segment_lines):]
+                    )
                     semantic_segments = self._detect_semantic_segments(
                         text_segments, [], page.rect.height, ocr=True
                     )
+                    for segment, lines in zip(semantic_segments, segment_lines):
+                        segment["lines"] = lines
                     semantic_segments = self._merge_semantic_paragraphs(
                         semantic_segments
                     )

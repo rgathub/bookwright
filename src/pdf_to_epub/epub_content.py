@@ -101,6 +101,11 @@ class EPUBContentMixin:
                             f'<h{level} id="{heading_id}">{segment}</h{level}>'
                         )
                     else:
+                        if self.layout == "preserve":
+                            segment = "<br/>".join(
+                                html.escape(line)
+                                for line in self._preserved_line_text(segment_info)
+                            )
                         current_section.append(f"<p>{segment}</p>")
                 if len(semantic_segments) in positioned_images:
                     current_section.extend(positioned_images[len(semantic_segments)])
