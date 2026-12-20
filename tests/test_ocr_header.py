@@ -26,7 +26,7 @@ class OCRHeaderTests(unittest.TestCase):
         """Return the body lines and header of a 612 by 792 page."""
         converter = PDFToEPUBConverter()
         # Cached detections exercise the real split without loading EasyOCR.
-        converter._load_ocr_cache = lambda _file: (results, [612, 792])
+        converter._load_ocr_cache = lambda _file: (results, [612, 792], None)
         with pymupdf.open() as document:
             body, header = converter._ocr_page(document.new_page(), 1)
         self.assertEqual(

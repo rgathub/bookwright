@@ -42,10 +42,9 @@ class OCRMixin:
         cache_file = self._ocr_cache_file(page_num)
         cached_payload = self._load_ocr_cache(cache_file)
         if cached_payload is not None:
-            self._stats["ocr_cache_hits"] += 1
-            results, cached_size = cached_payload
+            results, cached_size, cached_retry_dpi = cached_payload
         else:
-            cached_size = None
+            cached_size = cached_retry_dpi = None
         if cached_payload is None:
             try:
                 import easyocr
@@ -100,6 +99,8 @@ class OCRMixin:
                 self.ocr_retry
                 and bool(confidence_values)
                 and average_confidence < self.ocr_retry_confidence
+                # The cached results may already come from this same retry.
+                and cached_retry_dpi != self.ocr_retry_dpi
             )
             if should_retry:
                 if cached_payload is not None:
@@ -134,7 +135,11 @@ class OCRMixin:
                 )
                 cache_hit = False
                 if cache_file:
-                    self._save_ocr_cache(cache_file, results, image_size)
+                    self._save_ocr_cache(
+                        cache_file, results, image_size, self.ocr_retry_dpi
+                    )
+            if cache_hit:
+                self._stats["ocr_cache_hits"] += 1
 
             height = image_size[1] if image_size else page.rect.height
             boxes = []
@@ -390,23 +395,29 @@ class OCRMixin:
 
 
     def _load_ocr_cache(self, cache_file: Path | None):
-        """Load cached EasyOCR results, if resume mode and valid JSON are enabled."""
+        """Load cached results, their image size and the DPI of any OCR retry."""
         if not self.resume or not cache_file or not cache_file.is_file():
             return None
         try:
             with cache_file.open("r", encoding="utf-8") as handle:
                 cached = json.load(handle)
             if isinstance(cached, list):
-                return cached, None
+                return cached, None, None
             if isinstance(cached, dict) and isinstance(cached.get("results"), list):
                 size = cached.get("image_size")
-                return cached["results"], size if isinstance(size, list) else None
+                return (
+                    cached["results"],
+                    size if isinstance(size, list) else None,
+                    cached.get("retry_dpi"),
+                )
             return None
         except (OSError, ValueError, TypeError):
             return None
 
 
-    def _save_ocr_cache(self, cache_file: Path, results, image_size) -> None:
+    def _save_ocr_cache(
+        self, cache_file: Path, results, image_size, retry_dpi: int | None = None
+    ) -> None:
         """Persist OCR results without making caching a conversion requirement."""
         temporary = None
         try:
@@ -422,7 +433,14 @@ class OCRMixin:
             ]
             temporary = _temporary_output_path(cache_file)
             with temporary.open("w", encoding="utf-8") as handle:
-                json.dump({"image_size": list(image_size), "results": serializable}, handle)
+                json.dump(
+                    {
+                        "image_size": list(image_size),
+                        "retry_dpi": retry_dpi,
+                        "results": serializable,
+                    },
+                    handle,
+                )
             os.replace(temporary, cache_file)
             temporary = None
         except (OSError, TypeError, ValueError):

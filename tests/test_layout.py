@@ -43,7 +43,7 @@ class LayoutTests(unittest.TestCase):
                 **options,
             )
             # Cached detections exercise OCR handling without loading EasyOCR.
-            converter._load_ocr_cache = lambda _file: (results, [612, 792])
+            converter._load_ocr_cache = lambda _file: (results, [612, 792], None)
             log = io.StringIO()
             with contextlib.redirect_stdout(log):
                 self.assertTrue(converter.convert(str(pdf), str(output)), log)
