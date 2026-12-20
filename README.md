@@ -91,9 +91,12 @@ OCR is on by default and runs only on pages without enough readable text.
 If faint text is missing from the EPUB, lower the confidence threshold; 0 keeps
 everything. If `--ocr-confidence` is also set, the stricter of the two applies.
 
-**Known issue:** `--resume` and `--ocr-cache-dir`, which should save OCR results
-for reuse, do not work at the moment. The results are not saved, so OCR runs
-again each time.
+To avoid repeating OCR when you convert the same PDF again, use `--resume`. It
+saves the results for each page in a folder beside the output, such as
+`output.ocr-cache`, and reuses them next time. `--ocr-cache-dir DIR` sets a
+different folder; add `--resume` as well to reuse what is saved there. You can
+change the confidence threshold without running OCR again. Changing the PDF or
+settings such as the language or device starts fresh.
 
 ### Other options
 
@@ -101,6 +104,7 @@ again each time.
 |---|---|
 | `--chapter-overrides chapters.json` | Set chapter titles by page number |
 | `--repeated-header-action filter` | Remove running headers |
+| `--layout preserve` | Keep the PDF's line breaks within paragraphs, as for poems or recipes (default: `compact`, which joins the lines) |
 | `--quality N`, `--max-size WxH` | Set image quality and size (default: 85, 1200x1200) |
 | `--workers N` | Process pages in parallel, for a single PDF |
 | `--progress-bar` | Show a progress bar; needs `tqdm` |

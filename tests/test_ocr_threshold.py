@@ -28,7 +28,7 @@ DETECTIONS = [
 class OCRThresholdTests(unittest.TestCase):
     def kept_words(self, converter):
         # Cached detections exercise the real filter without loading EasyOCR.
-        converter._load_ocr_cache = lambda _file: (DETECTIONS, [100, 100])
+        converter._load_ocr_cache = lambda _file: (DETECTIONS, [100, 100], None)
         with pymupdf.open() as document:
             body, _header = converter._ocr_page(document.new_page(), 1)
         return body.split()
