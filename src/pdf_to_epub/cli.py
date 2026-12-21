@@ -42,6 +42,8 @@ def _config_value(action: argparse.Action, value):
     if action.type is not None:
         if isinstance(value, (bool, list, dict)):
             raise ValueError(f"{name} has an invalid value: {value!r}")
+        if action.type is int and isinstance(value, float) and not value.is_integer():
+            raise ValueError(f"{name} must be a whole number: {value!r}")
         try:
             value = action.type(value)
         except (TypeError, ValueError):

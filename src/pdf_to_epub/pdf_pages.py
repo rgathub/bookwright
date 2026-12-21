@@ -169,7 +169,13 @@ class PDFPageMixin:
         if not content:
             # ebooklib cannot serialize an empty document, so keep blank pages
             # as an empty main landmark that TOC anchors can still target.
-            content = f'<main id="main-{page_num}" role="main"></main>'
+            page_break = (
+                f'<span id="page-{page_num}" class="page-break" role="doc-pagebreak" '
+                f'epub:type="pagebreak" aria-label="Page {page_num}"></span>\n'
+                if page_num > 1
+                else ""
+            )
+            content = f'{page_break}<main id="main-{page_num}" role="main"></main>'
         chapter.set_content(content)
         chapter.page_number = page_num
         chapter._page_metadata = page_metadata

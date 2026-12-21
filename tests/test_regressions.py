@@ -68,6 +68,18 @@ class BlankPageTests(TempDirTestCase):
         self.assertIn("World", xhtml(output))
         self.assertEqual(self.leftovers(), [])
 
+    def test_blank_pages_are_in_the_page_list(self):
+        pdf = make_pdf(self.tmp / "book.pdf", ["", "Two", "", "Four"])
+        output = self.tmp / "book.epub"
+        code, out = run_cli("-i", str(pdf), "-o", str(output), "--no-ocr", "--validate")
+        self.assertEqual(code, 0, out)
+        with zipfile.ZipFile(output) as archive:
+            nav = next(
+                archive.read(n).decode("utf-8") for n in archive.namelist() if n.endswith("nav.xhtml")
+            )
+        for page in (2, 3, 4):
+            self.assertIn(f"page_{page}.xhtml#page-{page}", nav)
+
     def test_blank_page_merges(self):
         first = make_pdf(self.tmp / "a.pdf", ["Alpha", ""])
         second = make_pdf(self.tmp / "b.pdf", ["Beta"])
@@ -165,6 +177,13 @@ class ConfigTests(TempDirTestCase):
                 code, out = run_cli("--config", str(self.config(**value)), "--preflight")
                 self.assertEqual(code, 1, out)
                 self.assertIn(next(iter(value)), out)
+
+    def test_fractional_value_for_whole_number_option_is_rejected(self):
+        code, out = run_cli("--config", str(self.config(quality=70.7)), "--preflight")
+        self.assertEqual(code, 1)
+        self.assertIn("quality must be a whole number", out)
+        code, out = run_cli("--config", str(self.config(quality=70.0)), "--preflight")
+        self.assertEqual(code, 0, out)
 
     def test_numeric_errors_name_the_right_option(self):
         for option in ("quality", "ocr_dpi", "ocr_confidence"):

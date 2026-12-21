@@ -51,7 +51,12 @@ logger = logging.getLogger(__name__)
 
 
 class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidationMixin):
-    """Convert PDF files to EPUB while coordinating modular services."""
+    """Convert PDF files to EPUB while coordinating modular services.
+
+    With ``workers`` above 1, pages are processed in a process pool. Where
+    processes are spawned (Windows, macOS), call ``convert`` from code guarded
+    by ``if __name__ == "__main__":``.
+    """
 
     def __init__(
         self,
