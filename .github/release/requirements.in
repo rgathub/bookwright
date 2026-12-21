@@ -1,0 +1,10 @@
+# Tools and dependencies of the release build. Compile requirements.txt from
+# this file with pip-compile --generate-hashes on Linux, Python 3.11.
+build
+twine
+setuptools>=84.2.1
+wheel>=0.48.0
+PyMuPDF>=2.3
+EbookLib>=0.21
+Pillow>=13.0.0
+defusedxml>=0.7.1

@@ -15,7 +15,9 @@ from unittest import mock
 import pymupdf
 
 from pdf_to_epub import cli
+from pdf_to_epub.cbz import convert_pdf_to_cbz
 from pdf_to_epub.cbz_cli import main as cbz_main
+from pdf_to_epub.config import MAX_RENDER_PIXELS, _render_dpi
 from pdf_to_epub.orchestrator import PDFToEPUBConverter
 
 
@@ -228,7 +230,7 @@ class CoverTests(unittest.TestCase):
     def test_zero_area_page_does_not_divide_by_zero(self):
         converter = PDFToEPUBConverter(ocr_enabled=False)
         page = mock.MagicMock()
-        page.rect.get_area.return_value = 0
+        page.rect = pymupdf.Rect(0, 0, 0, 0)
         page.get_images.return_value = [(5,)]
         page.get_image_rects.return_value = [mock.Mock(get_area=lambda: 10)]
         page.get_pixmap.side_effect = RuntimeError
@@ -248,6 +250,35 @@ class CBZCollisionTests(TempDirTestCase):
             code = cbz_main([str(self.tmp), "--dpi", "36"])
         self.assertEqual(code, 1)
         self.assertIn("same output", output.getvalue())
+
+
+class RenderLimitTests(TempDirTestCase):
+    def test_render_dpi_keeps_normal_pages(self):
+        page = mock.Mock(rect=pymupdf.Rect(0, 0, 612, 792))
+        self.assertEqual(_render_dpi(page, 300), 300)
+
+    def test_render_dpi_caps_huge_pages(self):
+        page = mock.Mock(rect=pymupdf.Rect(0, 0, 14400, 14400))
+        dpi = _render_dpi(page, 300)
+        self.assertLess(dpi, 300)
+        self.assertLessEqual((14400 * dpi / 72) ** 2, MAX_RENDER_PIXELS)
+
+    def test_huge_page_is_rendered_within_budget(self):
+        pdf = make_pdf(self.tmp / "big.pdf", ["x"], size=(14400, 14400))
+        output = self.tmp / "big.cbz"
+        with mock.patch("pdf_to_epub.config.MAX_RENDER_PIXELS", 1_000_000), mock.patch(
+            "pdf_to_epub.config._render_dpi.__defaults__", (1_000_000,)
+        ):
+            convert_pdf_to_cbz(pdf, output, dpi=300)
+            converter = PDFToEPUBConverter(ocr_enabled=False)
+            book = mock.Mock()
+            with pymupdf.open(pdf) as doc:
+                converter._extract_cover(book, doc)
+        with zipfile.ZipFile(output) as archive:
+            data = archive.read(archive.namelist()[0])
+        with pymupdf.open(stream=data) as image:
+            rect = image[0].rect
+            self.assertLessEqual(rect.width * rect.height, 1_000_000)
 
 
 if __name__ == "__main__":
