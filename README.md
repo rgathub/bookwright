@@ -9,8 +9,32 @@ Bookwright has two command-line tools for converting PDF files:
 
 ## Setup
 
-You need Python 3.11 or newer. Clone the repository and create a virtual
-environment:
+You need Python 3.11 or newer. Install Bookwright from PyPI, ideally in a
+virtual environment:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install bookwright
+```
+
+This adds both commands, `pdf-to-epub` and `pdf-to-cbz`, without OCR. Add the
+extras you need:
+
+| You want | Run |
+|---|---|
+| OCR on the CPU | `python -m pip install "bookwright[ocr]"` |
+| A progress bar | `python -m pip install "bookwright[progress]"` |
+| OCR on an NVIDIA GPU | Install the CUDA build of PyTorch first (see below), then `python -m pip install "bookwright[ocr]"` |
+
+The package is called `bookwright` on PyPI. The `pdf-to-epub` package there is a
+different project.
+
+### Installing from source
+
+To work on the code, or to use the pinned GPU requirements, clone the repository
+instead:
 
 ```powershell
 git clone https://github.com/rgathub/bookwright.git
@@ -28,20 +52,17 @@ Then choose one of these:
 | OCR on the CPU | `python -m pip install -r requirements-cpu.txt` |
 | No OCR | Nothing here; go to the next step |
 
-Finally, install the project itself, which adds both commands:
+Finally, install the project itself:
 
 ```powershell
-python -m pip install .
+python -m pip install -e .
 ```
-
-Use `python -m pip install -e .` instead if you plan to edit the code.
 
 The GPU requirements pin PyTorch builds for CUDA 13.2, so your NVIDIA driver must
 support that version. `requirements-gpu.txt` is the same as `requirements.txt`
-without the progress bar package.
-
-> **Note:** Bookwright is not on PyPI yet, so install it from this repository. The
-> `pdf-to-epub` package on PyPI is a different project.
+without the progress bar package. To use the GPU with the PyPI package, install
+the same `torch` and `torchvision` builds from `requirements.txt` before
+`bookwright[ocr]`.
 
 Check your setup, including OCR and GPU support:
 
@@ -218,9 +239,9 @@ The version is set in `src\pdf_to_epub\_version.py`. Pushing a matching tag, suc
 as `v0.1.0`, runs the tests and publishes the package to PyPI as `bookwright`.
 PyPI does not allow a published version to be replaced.
 
-Before the first release, add a trusted publisher on PyPI for the project
-`bookwright`, with owner `rgathub`, repository `bookwright`, workflow
-`release.yml` and environment `pypi`.
+Releases use PyPI trusted publishing from the `release.yml` workflow and its
+`pypi` environment, so no API token is stored. `main` is protected, so bump the
+version in a pull request and tag the merge commit after it merges.
 
 ## License
 
