@@ -9,6 +9,7 @@ from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 import sys
 from typing import Callable
+import os
 import zipfile
 
 from .cbz import IMAGE_EXTENSIONS, convert_pdf_to_cbz
@@ -161,8 +162,19 @@ def main(argv: list[str] | None = None) -> int:
 
     jobs: list[Job] = []
     skipped = broken = 0
+    outputs: dict[str, Path] = {}
     for pdf in pdfs:
         output = pdf.with_suffix(".cbz")
+        key = os.path.normcase(str(output))
+        if key in outputs:
+            # a.pdf and a.PDF would both write a.cbz on a case-sensitive system.
+            broken += 1
+            _print_error(
+                f"Error: {pdf} and {outputs[key]} have the same output {output}; "
+                "rename one of them."
+            )
+            continue
+        outputs[key] = pdf
         if output.exists() and not args.overwrite:
             if zipfile.is_zipfile(output):
                 skipped += 1

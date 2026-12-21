@@ -65,7 +65,9 @@ class PDFPageMixin:
         """Normalize PDF metadata for EPUB Dublin Core fields."""
         raw = doc.metadata or {}
         title = (raw.get("title") or "").strip() or self._extract_title(pdf_path)
-        language = (raw.get("language") or "").strip() or self._default_language
+        # PyMuPDF exposes the catalog /Lang entry as doc.language, not in metadata.
+        pdf_language = getattr(doc, "language", None) or raw.get("language")
+        language = str(pdf_language or "").strip() or self._default_language
         return {
             "title": title,
             "author": (raw.get("author") or "").strip(),
@@ -83,9 +85,9 @@ class PDFPageMixin:
             return
         page = doc[0]
         image_bytes = None
-        for image_info in page.get_images(full=True):
+        page_area = page.rect.get_area()
+        for image_info in page.get_images(full=True) if page_area > 0 else ():
             xref = image_info[0]
-            page_area = page.rect.get_area()
             coverage = max(
                 (
                     rect.get_area() / page_area
@@ -117,19 +119,14 @@ class PDFPageMixin:
         """Extract title from PDF filename or first page."""
         # Try to extract from filename
         base_name = Path(pdf_path).stem
-        if "_" in base_name:
-            title = base_name.split("_", 1)[0]
-        elif "-" in base_name:
-            title = base_name.split("-", 1)[0]
-        else:
-            title = base_name
+        # Underscores and hyphens separate words in file names.
+        title = re.sub(r"[_\-]+", " ", base_name)
+        # Keep letters and digits of any script; drop other punctuation.
+        title = re.sub(r"[^\w\s]", "", title).replace("_", " ")
+        title = re.sub(r"\s+", " ", title).strip()
 
-        # Clean up title - remove special characters but keep spaces and hyphens
-        title = re.sub(r"[^a-zA-Z0-9\s\-]", "", title).strip()
-
-        if not title or len(title) < 2:
-            # Fallback to generic title
-            title = Path(pdf_path).name
+        if not title:
+            title = base_name.strip() or Path(pdf_path).name
 
         return title
 
@@ -169,8 +166,11 @@ class PDFPageMixin:
             page_num=page_num,
         )
 
-        if content:
-            chapter.set_content(content)
+        if not content:
+            # ebooklib cannot serialize an empty document, so keep blank pages
+            # as an empty main landmark that TOC anchors can still target.
+            content = f'<main id="main-{page_num}" role="main"></main>'
+        chapter.set_content(content)
         chapter.page_number = page_num
         chapter._page_metadata = page_metadata
 

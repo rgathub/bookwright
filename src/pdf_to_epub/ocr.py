@@ -33,13 +33,37 @@ class OCRService:
         return {"enabled": self.enabled, "cache_dir": str(self.cache_dir) if self.cache_dir else None}
 
 
+def _valid_ocr_results(results: list) -> bool:
+    """Return True when cached entries have EasyOCR's (bbox, text, confidence) shape."""
+    for entry in results:
+        if not isinstance(entry, list) or len(entry) != 3:
+            return False
+        bbox, text, confidence = entry
+        if not isinstance(text, str) or isinstance(confidence, bool):
+            return False
+        if not isinstance(confidence, (int, float)):
+            return False
+        if not isinstance(bbox, list) or len(bbox) != 4 or not all(
+            isinstance(point, list)
+            and len(point) == 2
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in point)
+            for point in bbox
+        ):
+            return False
+    return True
+
+
 class OCRMixin:
     """EasyOCR implementation mixed into the conversion orchestrator."""
 
     def _ocr_page(self, page, page_num: int | None = None) -> tuple[str, str]:
         """Run EasyOCR and separate a running header from body text."""
         self._last_ocr_segments = []
-        cache_file = self._ocr_cache_file(page_num)
+        # Key the cache by the page's own index in its PDF: in a merge, page_num
+        # counts across all inputs and shifts when the inputs change.
+        source_page = getattr(page, "number", None)
+        cache_page = source_page + 1 if isinstance(source_page, int) else page_num
+        cache_file = self._ocr_cache_file(cache_page)
         cached_payload = self._load_ocr_cache(cache_file)
         if cached_payload is not None:
             results, cached_size, cached_retry_dpi = cached_payload
@@ -401,9 +425,13 @@ class OCRMixin:
         try:
             with cache_file.open("r", encoding="utf-8") as handle:
                 cached = json.load(handle)
-            if isinstance(cached, list):
+            if isinstance(cached, list) and _valid_ocr_results(cached):
                 return cached, None, None
-            if isinstance(cached, dict) and isinstance(cached.get("results"), list):
+            if (
+                isinstance(cached, dict)
+                and isinstance(cached.get("results"), list)
+                and _valid_ocr_results(cached["results"])
+            ):
                 size = cached.get("image_size")
                 return (
                     cached["results"],

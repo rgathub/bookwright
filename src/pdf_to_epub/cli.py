@@ -24,6 +24,34 @@ from .epub_content import EPUBAssembler
 from .orchestrator import PDFToEPUBConverter
 from .pdf_pages import _same_path
 
+def _config_value(action: argparse.Action, value):
+    """Apply the type, choice and flag checks that argparse skips for defaults."""
+    name = action.dest
+    if isinstance(action, (argparse._StoreTrueAction, argparse._StoreFalseAction)):
+        if not isinstance(value, bool):
+            raise ValueError(f"{name} must be true or false")
+        return value
+    if action.nargs in ("+", "*"):
+        if isinstance(value, str):
+            value = [value]
+        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+            raise ValueError(f"{name} must be a string or a list of strings")
+        return value
+    if value is None:
+        return value
+    if action.type is not None:
+        if isinstance(value, (bool, list, dict)):
+            raise ValueError(f"{name} has an invalid value: {value!r}")
+        try:
+            value = action.type(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"{name} has an invalid value: {value!r}") from None
+    if action.choices is not None and value not in action.choices:
+        choices = ", ".join(map(str, action.choices))
+        raise ValueError(f"{name} must be one of: {choices}")
+    return value
+
+
 def main() -> int:
     """Main entry point for the script."""
     parser = argparse.ArgumentParser(
@@ -269,11 +297,17 @@ Examples:
                 config = json.load(handle)
             if not isinstance(config, dict):
                 raise ValueError("configuration must be a JSON object")
-            valid_dests = {
-                action.dest for action in parser._actions if action.dest != "help"
+            actions = {
+                action.dest: action
+                for action in parser._actions
+                if action.dest != "help"
             }
             parser.set_defaults(
-                **{key: value for key, value in config.items() if key in valid_dests}
+                **{
+                    key: _config_value(actions[key], value)
+                    for key, value in config.items()
+                    if key in actions
+                }
             )
         except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
             print(f"Error: Could not load config '{probe_args.config}': {exc}")
@@ -305,9 +339,6 @@ Examples:
 
     # Parse max size
     try:
-        args.quality = int(args.quality)
-        args.ocr_dpi = int(args.ocr_dpi)
-        args.ocr_confidence = float(args.ocr_confidence)
         width, height = map(int, str(args.max_size).lower().split("x"))
     except (TypeError, ValueError):
         print(
@@ -489,9 +520,12 @@ Examples:
                     f"({len(validation['errors'])} error(s), "
                     f"{len(validation['warnings'])} warning(s))"
                 )
-        if validation_failed:
+        if failed or validation_failed:
+            # Never replace an existing book with a partial or invalid merge.
             _discard_temporary_output(temporary_output)
             temporary_output = None
+            if failed:
+                print(f"Error: not writing '{output_path}' because an input failed.")
         else:
             try:
                 os.replace(temporary_output, output_path)
