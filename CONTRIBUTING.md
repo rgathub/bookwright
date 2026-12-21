@@ -4,6 +4,9 @@ Thanks for helping. Bug reports, fixes, documentation and new features are all
 welcome. For a large change, please open an issue first so we can agree on the
 approach before you spend time on it.
 
+Everyone taking part is expected to follow the
+[code of conduct](CODE_OF_CONDUCT.md).
+
 ## Reporting a bug
 
 Open an [issue](https://github.com/rgathub/bookwright/issues) and include:

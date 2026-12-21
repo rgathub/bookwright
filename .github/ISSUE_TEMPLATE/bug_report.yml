@@ -1,0 +1,64 @@
+name: Bug report
+description: A conversion fails, crashes or gives wrong output
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. Please don't attach PDFs you don't have the right to share, such as published books. To report a security problem, use the Security tab instead.
+  - type: dropdown
+    id: command
+    attributes:
+      label: What were you using?
+      options:
+        - pdf-to-epub
+        - pdf-to-cbz
+        - Python library
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: command-run
+    attributes:
+      label: Command or code
+      description: The exact command or Python code you ran.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error or output
+      description: The full error message, or the part of the output that's wrong.
+      render: text
+  - type: textarea
+    id: pdf
+    attributes:
+      label: About the PDF
+      description: Is it scanned or does it contain text? How many pages? If you can, attach a page or two you made yourself that shows the problem.
+  - type: input
+    id: version
+    attributes:
+      label: Bookwright version
+      description: Run `pip show bookwright`, or give the commit if you installed from the repository.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and Python version
+      placeholder: Windows 11, Python 3.11
+    validations:
+      required: true
+  - type: textarea
+    id: preflight
+    attributes:
+      label: Preflight output
+      description: If OCR is involved, paste the output of `pdf-to-epub --preflight`.
+      render: text
