@@ -29,7 +29,12 @@ try:
 except ImportError:
     Image = None
 
-from .config import ConversionOptions, _discard_temporary_output, _temporary_output_path
+from .config import (
+    _PDF_ERRORS,
+    ConversionOptions,
+    _discard_temporary_output,
+    _temporary_output_path,
+)
 from .epub_content import EPUBAssembler, EPUBContentMixin
 from .ocr import OCRMixin
 from .pdf_pages import PDFPageMixin, _same_path
@@ -521,7 +526,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             print(f"Successfully converted: {pdf_path} -> {output_path}")
             return True
 
-        except (OSError, RuntimeError, ValueError, TypeError) as e:
+        except _PDF_ERRORS as e:
             logger.error("Conversion failed for %s: %s", pdf_path, e)
             print(f"Error converting {pdf_path}: {e}")
             traceback.print_exc()
