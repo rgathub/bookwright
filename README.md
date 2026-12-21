@@ -7,6 +7,8 @@ Bookwright has two command-line tools for converting PDF files:
 
 `pdf-to-epub` is also available as a Python library.
 
+> **Testers wanted:** try Bookwright on your own PDFs and e-readers. See [issue #12](https://github.com/rgathub/bookwright/issues/12) for what to test and how to report.
+
 ## Setup
 
 You need Python 3.11 or newer. Install Bookwright from PyPI, ideally in a
