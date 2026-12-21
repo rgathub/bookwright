@@ -96,8 +96,10 @@ python -m pdf_to_epub -i input.pdf -o output.epub --no-ocr
 - Keep optional/heavy dependencies such as EasyOCR imported lazily where the
   existing code does so, so no-OCR usage and preflight checks remain usable
   without the OCR runtime.
-- Keep Windows path semantics in mind. Path comparisons are absolute and
-  case-insensitive, and the CI/test/release workflows run on Windows.
+- Keep both Windows and Linux path semantics in mind. Path comparisons are
+  absolute and use `os.path.normcase`, so they ignore case only on Windows.
+  CI runs the tests on Windows; the release workflow runs on Linux. Use
+  `pathlib` rather than hard-coded separators.
 - Use `ConversionOptions` for library-facing option groups and retain the
   engine's option names and defaults when adding or changing options.
 - Progress callbacks receive structured dictionaries such as
@@ -111,5 +113,7 @@ python -m pdf_to_epub -i input.pdf -o output.epub --no-ocr
 - Tests use the standard library `unittest` runner and are dependency-light;
   test package wiring, compatibility behavior, path semantics, callbacks, and
   validation without requiring large PDF fixtures or GPU OCR.
-- The version is defined in `src/pdf_to_epub/_version.py`. A `v*` tag triggers
-  the PyPI release workflow after `python -m build`.
+- The version is defined in `src/pdf_to_epub/_version.py`. Pushing a tag such
+  as `v0.1.0` runs the release workflow on Linux: it checks the tag matches
+  `__version__`, runs the tests, builds, and publishes the `bookwright`
+  distribution to PyPI with trusted publishing.
