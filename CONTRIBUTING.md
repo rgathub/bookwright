@@ -7,6 +7,13 @@ approach before you spend time on it.
 Everyone taking part is expected to follow the
 [code of conduct](CODE_OF_CONDUCT.md).
 
+## Triaging issues
+
+You can help without writing code by triaging issues: reproducing bug reports,
+or asking for missing details such as version numbers or steps to reproduce.
+An easy way to start is to [subscribe to Bookwright on CodeTriage](https://codetriage.com/rgathub/bookwright),
+which emails you an open issue now and then.
+
 ## Reporting a bug
 
 Open an [issue](https://github.com/rgathub/bookwright/issues) and include:

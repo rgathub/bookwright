@@ -1,5 +1,7 @@
 # Bookwright
 
+[![Open Source Helpers](https://codetriage.com/rgathub/bookwright/badges/users.svg)](https://codetriage.com/rgathub/bookwright)
+
 Bookwright has two command-line tools for converting PDF files:
 
 - `pdf-to-epub` makes reflowable EPUB books, with optional OCR for scanned pages.
