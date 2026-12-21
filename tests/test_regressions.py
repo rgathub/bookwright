@@ -266,19 +266,25 @@ class RenderLimitTests(TempDirTestCase):
     def test_huge_page_is_rendered_within_budget(self):
         pdf = make_pdf(self.tmp / "big.pdf", ["x"], size=(14400, 14400))
         output = self.tmp / "big.cbz"
-        with mock.patch("pdf_to_epub.config.MAX_RENDER_PIXELS", 1_000_000), mock.patch(
-            "pdf_to_epub.config._render_dpi.__defaults__", (1_000_000,)
-        ):
+        budget = 1_000_000
+        # get_pixmap rounds each side up, so allow one pixel per side.
+        limit = (budget ** 0.5 + 1) ** 2
+        with mock.patch("pdf_to_epub.config.MAX_RENDER_PIXELS", budget):
             convert_pdf_to_cbz(pdf, output, dpi=300)
             converter = PDFToEPUBConverter(ocr_enabled=False)
-            book = mock.Mock()
-            with pymupdf.open(pdf) as doc:
+            with pymupdf.open(pdf) as doc, mock.patch.object(
+                converter, "_resize_image", side_effect=lambda image: image.size
+            ):
+                book = mock.Mock()
                 converter._extract_cover(book, doc)
         with zipfile.ZipFile(output) as archive:
             data = archive.read(archive.namelist()[0])
         with pymupdf.open(stream=data) as image:
             rect = image[0].rect
-            self.assertLessEqual(rect.width * rect.height, 1_000_000)
+            self.assertLessEqual(rect.width * rect.height, limit)
+        book.set_cover.assert_called_once()
+        width, height = book.set_cover.call_args.args[1]
+        self.assertLessEqual(width * height, limit)
 
 
 if __name__ == "__main__":

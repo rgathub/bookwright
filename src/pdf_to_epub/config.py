@@ -24,8 +24,13 @@ _IMAGE_ERRORS = (OSError, RuntimeError, ValueError) + _DECOMPRESSION_ERRORS
 MAX_RENDER_PIXELS = 89_478_485
 
 
-def _render_dpi(page, dpi: int, max_pixels: int = MAX_RENDER_PIXELS) -> int:
-    """Return ``dpi``, lowered as needed so the page render stays under ``max_pixels``."""
+def _render_dpi(page, dpi: int, max_pixels: int | None = None) -> int:
+    """Return ``dpi``, lowered as needed so the page render stays under ``max_pixels``.
+
+    ``max_pixels`` defaults to ``MAX_RENDER_PIXELS``, read at call time.
+    """
+    if max_pixels is None:
+        max_pixels = MAX_RENDER_PIXELS
     area = page.rect.width * page.rect.height
     if area <= 0 or area * (dpi / 72) ** 2 <= max_pixels:
         return dpi
