@@ -16,6 +16,7 @@ except ImportError:
     Image = ImageEnhance = ImageOps = None
 
 from .config import (
+    _render_dpi,
     _DECOMPRESSION_ERRORS,
     _discard_temporary_output,
     _temporary_output_path,
@@ -231,7 +232,7 @@ class OCRMixin:
                     image_data = page.parent.extract_image(ocr_image_xref)
                     image = Image.open(BytesIO(image_data["image"]))
             if image is None:
-                pixmap = page.get_pixmap(dpi=dpi, alpha=False)
+                pixmap = page.get_pixmap(dpi=_render_dpi(page, dpi), alpha=False)
                 image = Image.open(BytesIO(pixmap.tobytes("png")))
         except _DECOMPRESSION_ERRORS as exc:
             raise RuntimeError(

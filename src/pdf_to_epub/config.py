@@ -18,6 +18,25 @@ _DECOMPRESSION_ERRORS = (Image.DecompressionBombError,) if Image is not None els
 _IMAGE_ERRORS = (OSError, RuntimeError, ValueError) + _DECOMPRESSION_ERRORS
 
 
+# Largest page render, in pixels: Pillow's default decompression-bomb limit.
+# A PDF controls its page size, so without a cap one huge page could make a
+# render allocate gigabytes.
+MAX_RENDER_PIXELS = 89_478_485
+
+
+def _render_dpi(page, dpi: int, max_pixels: int | None = None) -> int:
+    """Return ``dpi``, lowered as needed so the page render stays under ``max_pixels``.
+
+    ``max_pixels`` defaults to ``MAX_RENDER_PIXELS``, read at call time.
+    """
+    if max_pixels is None:
+        max_pixels = MAX_RENDER_PIXELS
+    area = page.rect.width * page.rect.height
+    if area <= 0 or area * (dpi / 72) ** 2 <= max_pixels:
+        return dpi
+    return max(1, int(72 * (max_pixels / area) ** 0.5))
+
+
 def _temporary_output_path(output_path: str | Path) -> Path:
     destination = Path(output_path)
     descriptor, temporary = tempfile.mkstemp(prefix=f".{destination.name}.", suffix=".tmp", dir=destination.parent)

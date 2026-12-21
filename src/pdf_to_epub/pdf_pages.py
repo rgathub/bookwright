@@ -23,7 +23,7 @@ try:
 except ImportError:
     Image = None
 
-from .config import _IMAGE_ERRORS
+from .config import _IMAGE_ERRORS, _render_dpi
 
 
 def _same_path(first: str | Path, second: str | Path) -> bool:
@@ -103,7 +103,7 @@ class PDFPageMixin:
                     continue
         if image_bytes is None:
             try:
-                pixmap = page.get_pixmap(dpi=150, alpha=False)
+                pixmap = page.get_pixmap(dpi=_render_dpi(page, 150), alpha=False)
                 image_bytes = pixmap.tobytes("jpeg")
             except _IMAGE_ERRORS:
                 return

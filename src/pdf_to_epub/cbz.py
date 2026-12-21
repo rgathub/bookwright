@@ -8,7 +8,7 @@ import zipfile
 
 import pymupdf
 
-from .config import _discard_temporary_output, _temporary_output_path
+from .config import _discard_temporary_output, _render_dpi, _temporary_output_path
 
 IMAGE_EXTENSIONS = {"png": "png", "jpeg": "jpg"}
 
@@ -24,6 +24,8 @@ def convert_pdf_to_cbz(
 
     The archive is built in a temporary file beside the output, which is only
     replaced once every page has been written. ``quality`` applies to JPEG.
+    A page so large that it would exceed ``MAX_RENDER_PIXELS`` at ``dpi`` is
+    rendered at a lower DPI.
     """
     extension = IMAGE_EXTENSIONS[image_format]
     options = {"jpg_quality": quality} if image_format == "jpeg" else {}
@@ -38,7 +40,7 @@ def convert_pdf_to_cbz(
             # Page images are already compressed, so store them as they are.
             with zipfile.ZipFile(temporary, "w", zipfile.ZIP_STORED) as archive:
                 for number, page in enumerate(document, start=1):
-                    image = page.get_pixmap(dpi=dpi, alpha=False)
+                    image = page.get_pixmap(dpi=_render_dpi(page, dpi), alpha=False)
                     archive.writestr(
                         f"page_{number:0{width}d}.{extension}",
                         image.tobytes(image_format, **options),
