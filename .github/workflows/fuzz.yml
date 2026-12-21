@@ -11,7 +11,8 @@ on:
       - ".github/release/requirements.txt"
       - ".github/workflows/fuzz.yml"
   schedule:
-    - cron: "17 4 * * 3"
+    - cron: "17 4 * * 3" # fuzz
+    - cron: "17 4 * * 4" # prune the saved corpus, which otherwise only grows
   workflow_dispatch:
 
 permissions:
@@ -37,5 +38,5 @@ jobs:
         with:
           language: python
           github-token: ${{ github.token }}
-          mode: ${{ github.event_name == 'pull_request' && 'code-change' || 'batch' }}
+          mode: ${{ github.event_name == 'pull_request' && 'code-change' || github.event.schedule == '17 4 * * 4' && 'prune' || 'batch' }}
           fuzz-seconds: ${{ github.event_name == 'pull_request' && 240 || 1800 }}

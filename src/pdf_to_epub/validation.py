@@ -5,12 +5,10 @@ from __future__ import annotations
 from io import BytesIO
 import posixpath
 import re
-import struct
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 import zipfile
-import zlib
 import defusedxml.ElementTree as ElementTree
 
 try:
@@ -18,11 +16,6 @@ try:
 except ImportError:
     Image = None
 
-# What a damaged, encrypted or unsupported ZIP can raise while it is read.
-_ARCHIVE_ERRORS = (
-    EOFError, OSError, RuntimeError, ValueError, struct.error,
-    zipfile.BadZipFile, zlib.error,
-)
 # ParseError is malformed XML. defusedxml's refusal of entities is a ValueError,
 # and an unknown or unsupported encoding is a LookupError or ValueError.
 _XML_ERRORS = (ElementTree.ParseError, LookupError, ValueError)
@@ -163,7 +156,7 @@ class EPUBValidationMixin:
         }
         try:
             archive = zipfile.ZipFile(output_path)
-        except _ARCHIVE_ERRORS as exc:
+        except Exception as exc:  # zipfile raises many types on damage.
             add("error", "invalid-zip", f"EPUB is not a readable ZIP archive: {exc}")
             diagnostics["summary"] = {"error_count": 1, "warning_count": 0}
             return diagnostics
@@ -178,14 +171,14 @@ class EPUBValidationMixin:
                     with archive.open(entry) as content:
                         while content.read(1 << 20):
                             pass
-                except _ARCHIVE_ERRORS:
+                except Exception:  # Each decompressor has its own error type.
                     add("error", "corrupt-zip-entry", f"Corrupt ZIP entry: {entry.filename}", entry.filename)
 
             def read(name: str) -> bytes:
                 """Read an entry; a corrupt one, reported above, counts as empty."""
                 try:
                     return archive.read(name)
-                except _ARCHIVE_ERRORS:
+                except Exception:
                     return b""
 
             if "mimetype" in names and read("mimetype") != b"application/epub+zip":

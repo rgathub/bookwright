@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import pickle
 import tempfile
 import unittest
 import zipfile
@@ -14,6 +15,7 @@ from PIL import Image
 import pymupdf
 
 from pdf_to_epub import PDFToEPUBConverter, cli
+from pdf_to_epub.orchestrator import _parallel_worker_state
 from pdf_to_epub.validation import EPUBValidator
 
 CONTAINER = (
@@ -60,6 +62,14 @@ class MalformedPdfTests(unittest.TestCase):
         self.assertFalse(converted)
         self.assertEqual([self.pdf], list(self.folder.iterdir()))
 
+    def test_worker_error_can_be_sent_to_the_parent(self):
+        converter = PDFToEPUBConverter(ocr_enabled=False)
+        with mock.patch.multiple(
+            _parallel_worker_state, converter=converter, pdf_path=str(self.pdf)
+        ), self.assertRaisesRegex(RuntimeError, "page tree") as caught:
+            PDFToEPUBConverter._process_parallel_page(1)
+        self.assertIn("page tree", str(pickle.loads(pickle.dumps(caught.exception))))
+
     def test_mupdf_error_fails_a_merge(self):
         good = self.folder / "good.pdf"
         with pymupdf.open() as doc:
@@ -99,6 +109,19 @@ class MalformedEpubTests(unittest.TestCase):
             with self.subTest(member=member):
                 data = self.epub().replace(member, b"X" + member[1:], 1)
                 self.assertIn("corrupt-zip-entry", self.validate(data))
+
+    def test_corrupt_compressed_entries_are_reported(self):
+        for method in (zipfile.ZIP_DEFLATED, zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA):
+            with self.subTest(method=method):
+                buffer = io.BytesIO()
+                with zipfile.ZipFile(buffer, "w", method) as archive:
+                    archive.writestr("page.xhtml", PAGE * 50)
+                    size = archive.infolist()[0].compress_size
+                data = bytearray(buffer.getvalue())
+                start = 30 + len("page.xhtml")
+                for position in range(start + 12, start + size):
+                    data[position] ^= 0xFF
+                self.assertIn("corrupt-zip-entry", self.validate(bytes(data)))
 
     def test_encrypted_and_unsupported_entries_are_reported(self):
         for offset, value in ((8, 1), (10, 99)):  # flag bits, compression method

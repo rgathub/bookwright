@@ -30,6 +30,7 @@ except ImportError:
     Image = None
 
 from .config import (
+    _MUPDF_ERRORS,
     _PDF_ERRORS,
     ConversionOptions,
     _discard_temporary_output,
@@ -316,21 +317,25 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
     def _process_parallel_page(page_num: int) -> dict[str, object]:
         """Process one page using only this worker process's PDF and converter."""
         worker = _parallel_worker_state.converter
-        with pymupdf.open(_parallel_worker_state.pdf_path) as document:
-            page = document[page_num - 1]
-            worker._stats = worker._new_stats()
-            worker._page_metadata = {}
-            worker._ocr_page_diagnostics = []
-            local_book = epub.EpubBook()
-            chapter = worker.process_page(local_book, page, page_num)
-            return {
-                "page_num": page_num,
-                "chapter": chapter,
-                "items": list(local_book.get_items()),
-                "stats": worker._stats,
-                "page_metadata": worker._page_metadata,
-                "ocr_diagnostics": worker._ocr_page_diagnostics,
-            }
+        try:
+            with pymupdf.open(_parallel_worker_state.pdf_path) as document:
+                page = document[page_num - 1]
+                worker._stats = worker._new_stats()
+                worker._page_metadata = {}
+                worker._ocr_page_diagnostics = []
+                local_book = epub.EpubBook()
+                chapter = worker.process_page(local_book, page, page_num)
+                return {
+                    "page_num": page_num,
+                    "chapter": chapter,
+                    "items": list(local_book.get_items()),
+                    "stats": worker._stats,
+                    "page_metadata": worker._page_metadata,
+                    "ocr_diagnostics": worker._ocr_page_diagnostics,
+                }
+        except _MUPDF_ERRORS as exc:
+            # MuPDF's errors can't be pickled to send them to the parent process.
+            raise RuntimeError(str(exc)) from None
 
 
     def _effective_workers(self) -> int:
