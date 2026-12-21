@@ -1,6 +1,7 @@
 # Bookwright
 
 [![Open Source Helpers](https://codetriage.com/rgathub/bookwright/badges/users.svg)](https://codetriage.com/rgathub/bookwright)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/rgathub/bookwright/badge)](https://scorecard.dev/viewer/?uri=github.com/rgathub/bookwright)
 
 Bookwright has two command-line tools for converting PDF files:
 
