@@ -938,14 +938,19 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
                 break
             contents_page_indices.append(index)
 
-        contents_text = " ".join(
+        contents_text = "\n".join(
             getattr(chapters[index], "source_text", "")
             for index in contents_page_indices
         )
+        # Running headers on continuation pages would join the entries around them.
+        running_headers = set(self._stats.get("repeated_headers", []))
         contents_lines = [
             re.sub(r"\s+", " ", line).strip()
             for line in contents_text.splitlines()
             if line.strip()
+        ]
+        contents_lines = [
+            line for line in contents_lines if line.casefold() not in running_headers
         ]
         contents_text = " ".join(contents_lines)
         # Front matter is classified separately by _apply_book_semantics and
@@ -970,17 +975,6 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             title = re.sub(r"\s+", " ", title).strip(" .:-")
             if 3 <= len(title) <= 80:
                 titles.append(title)
-
-        titles = [
-            re.split(
-                r"\bAN\s+ACTOR(?:['’]?S)?\s+ACTOR\b|"
-                r"\bAN\s*ACTORS?\s*ACTOR\b",
-                title,
-                maxsplit=1,
-                flags=re.IGNORECASE,
-            )[0].strip(" .:-_")
-            for title in titles
-        ]
         entries = []
         seen_pages = set()
         seen_titles = set()
@@ -1045,7 +1039,6 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             for line in lines
             if line
             and not re.fullmatch(r"Page\s+\d+", line, re.IGNORECASE)
-            and not re.search(r"AN\s*ACTORS?\s*ACTOR", line, re.IGNORECASE)
         ]
 
 
@@ -1065,8 +1058,6 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
     def _looks_like_chapter_heading(self, line: str) -> bool:
         """Identify concise OCR lines that look like chapter headings."""
         if not 3 <= len(line) <= 80 or len(line.split()) > 10:
-            return False
-        if re.search(r"\bAN\s*ACTORS?\s*ACTOR\b", line, re.IGNORECASE):
             return False
         if re.match(r"^(chapter|part|section)\b", line, re.IGNORECASE):
             return True
