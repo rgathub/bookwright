@@ -224,4 +224,11 @@ Before the first release, add a trusted publisher on PyPI for the project
 
 ## License
 
-[MIT](LICENSE)
+Bookwright's own code is under the [MIT License](LICENSE).
+
+It depends on [PyMuPDF](https://pymupdf.readthedocs.io/), which is available
+under the GNU AGPL 3.0 or a commercial license from Artifex, and on
+[EbookLib](https://github.com/aerkalov/ebooklib), which is under the GNU AGPL
+3.0 or later. Those licenses apply to those packages. If you distribute
+Bookwright together with them, or offer a modified version to others over a
+network, check that you meet their terms.
