@@ -81,7 +81,7 @@ def load_chapter_overrides(value: Any) -> dict[int, str]:
         for key, item in value.items():
             if str(key).isdigit() and isinstance(item, str):
                 entries.append({"page": key, "title": item})
-            elif isinstance(item, int) and isinstance(key, str):
+            elif isinstance(item, int) and not isinstance(item, bool) and isinstance(key, str):
                 entries.append({"page": item, "title": key})
             else:
                 raise ValueError("chapter overrides must map page numbers to titles or titles to page numbers")
@@ -93,7 +93,9 @@ def load_chapter_overrides(value: Any) -> dict[int, str]:
             raise ValueError("each chapter override must be an object")
         page = entry.get("page")
         title = entry.get("title")
-        if isinstance(page, bool) or not isinstance(page, int):
+        if isinstance(page, bool):
+            raise ValueError("chapter override pages must be integers")
+        if not isinstance(page, int):
             try:
                 page = int(page)
             except (TypeError, ValueError) as exc:
