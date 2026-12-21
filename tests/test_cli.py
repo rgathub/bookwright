@@ -114,8 +114,8 @@ class ConfigFileTests(CLITestCase):
     def test_config_values_are_validated(self):
         # Config values skip argparse's type and choice checks, so main() must check them.
         cases = [
-            ({"layout": "fancy"}, "layout must be compact or preserve"),
-            ({"ocr_device": "tpu"}, "ocr-device must be auto, cpu, or cuda"),
+            ({"layout": "fancy"}, "layout must be one of: compact, preserve"),
+            ({"ocr_device": "tpu"}, "ocr_device must be one of: auto, cpu, cuda"),
             ({"workers": 0}, "workers must be a positive integer"),
         ]
         for value, message in cases:

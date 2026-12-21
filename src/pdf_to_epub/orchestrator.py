@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 import html
 import importlib.util
 import json
@@ -12,8 +12,8 @@ from pathlib import Path
 import platform
 import re
 import sys
-import threading
 import time
+from types import SimpleNamespace
 import traceback
 
 try:
@@ -35,12 +35,28 @@ from .ocr import OCRMixin
 from .pdf_pages import PDFPageMixin, _same_path
 from .validation import EPUBValidationMixin
 
-_parallel_worker_state = threading.local()
+# Per-process worker state. Each pool process has its own converter, because
+# PyMuPDF is not safe to use from several threads of one process.
+_parallel_worker_state = SimpleNamespace(converter=None, pdf_path=None)
+
+
+def _initialize_parallel_worker(options: dict, pdf_path: str) -> None:
+    """Create the converter of one worker process."""
+    worker = PDFToEPUBConverter(**options)
+    worker.language = options["language"]
+    worker._current_pdf_path = str(Path(pdf_path).resolve())
+    _parallel_worker_state.converter = worker
+    _parallel_worker_state.pdf_path = pdf_path
 logger = logging.getLogger(__name__)
 
 
 class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidationMixin):
-    """Convert PDF files to EPUB while coordinating modular services."""
+    """Convert PDF files to EPUB while coordinating modular services.
+
+    With ``workers`` above 1, pages are processed in a process pool. Where
+    processes are spawned (Windows, macOS), call ``convert`` from code guarded
+    by ``if __name__ == "__main__":``.
+    """
 
     def __init__(
         self,
@@ -243,7 +259,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             "repeated_header_action": self.repeated_header_action,
             "chapter_overrides": dict(self.chapter_overrides),
             "image_placement": self.image_placement,
-            "language": self._default_language,
+            "language": self.language,
             "ocr_retry": self.ocr_retry,
             "ocr_retry_dpi": self.ocr_retry_dpi,
             "ocr_retry_confidence": self.ocr_retry_confidence,
@@ -291,17 +307,9 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
                 )
 
 
-    def _initialize_parallel_worker(self, pdf_path: str) -> None:
-        """Create isolated converter state for one worker thread."""
-        worker = PDFToEPUBConverter(**self._worker_options())
-        worker._current_pdf_path = str(Path(pdf_path).resolve())
-        _parallel_worker_state.converter = worker
-        _parallel_worker_state.pdf_path = pdf_path
-
-
     @staticmethod
     def _process_parallel_page(page_num: int) -> dict[str, object]:
-        """Process one page using only the current thread's PDF and converter."""
+        """Process one page using only this worker process's PDF and converter."""
         worker = _parallel_worker_state.converter
         with pymupdf.open(_parallel_worker_state.pdf_path) as document:
             page = document[page_num - 1]
@@ -369,11 +377,10 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
                         }
                     )
             return results
-        with ThreadPoolExecutor(
+        with ProcessPoolExecutor(
             max_workers=worker_count,
-            initializer=self._initialize_parallel_worker,
-            initargs=(pdf_path,),
-            thread_name_prefix="pdf-page",
+            initializer=_initialize_parallel_worker,
+            initargs=(self._worker_options(), pdf_path),
         ) as executor:
             return list(
                 executor.map(
@@ -510,21 +517,26 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             temporary_output = None
             self._stats["elapsed_seconds"] = round(time.perf_counter() - started, 3)
             self._write_report(pdf_path, output_path)
-
-            if self._use_tqdm and self._tqdm_bar is not None:
-                self._tqdm_bar.close()
-            
+            self._close_progress_bar()
             print(f"Successfully converted: {pdf_path} -> {output_path}")
-            if self._use_tqdm and self._tqdm_bar is not None:
-                self._tqdm_bar.close()
             return True
 
         except (OSError, RuntimeError, ValueError, TypeError) as e:
-            _discard_temporary_output(temporary_output)
             logger.error("Conversion failed for %s: %s", pdf_path, e)
             print(f"Error converting {pdf_path}: {e}")
             traceback.print_exc()
             return False
+        finally:
+            # Any exception, including ones not handled above, must not leave
+            # a partial temporary file or an open progress bar behind.
+            _discard_temporary_output(temporary_output)
+            self._close_progress_bar()
+
+    def _close_progress_bar(self) -> None:
+        """Close the tqdm bar of this conversion so the next one starts fresh."""
+        if self._tqdm_bar is not None:
+            self._tqdm_bar.close()
+            self._tqdm_bar = None
 
 
     @staticmethod

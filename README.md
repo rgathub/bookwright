@@ -193,6 +193,10 @@ succeeded = converter.convert("input.pdf", "output.epub")
 `convert` returns `False` if the conversion fails. Log messages go to the
 `pdf_to_epub.orchestrator` logger.
 
+With `workers` above 1, pages are processed in separate processes. On Windows
+and macOS these processes import your script again, so put the conversion under
+`if __name__ == "__main__":`.
+
 To make a CBZ, which returns the number of pages or raises an exception:
 
 ```python
