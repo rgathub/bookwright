@@ -99,7 +99,7 @@ class PDFPageMixin:
                 try:
                     image_bytes = page.parent.extract_image(xref)["image"]
                     break
-                except (KeyError, OSError, RuntimeError):
+                except (KeyError,) + _IMAGE_ERRORS:
                     continue
         if image_bytes is None:
             try:
@@ -111,7 +111,7 @@ class PDFPageMixin:
             cover = Image.open(BytesIO(image_bytes))
             epub_book.set_cover("cover.jpg", self._resize_image(cover))
             self._stats["cover_extracted"] = True
-        except (OSError, RuntimeError, ValueError):
+        except _IMAGE_ERRORS:
             return
 
 

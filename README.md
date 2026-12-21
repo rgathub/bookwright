@@ -224,6 +224,11 @@ python -m build
 GitHub Actions runs the tests and the build on Windows for every push and pull
 request. It does not test OCR.
 
+The fuzz targets in `fuzz\` feed damaged PDF and EPUB files to Bookwright. GitHub
+Actions runs them with [ClusterFuzzLite](https://google.github.io/clusterfuzzlite/)
+on pull requests that change the code, and for longer every week. When one finds a
+crash, the workflow run has the file that caused it as an artifact.
+
 ### Project layout
 
 Everything is in `src\pdf_to_epub\`:

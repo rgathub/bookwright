@@ -16,7 +16,9 @@ try:
 except ImportError:
     Image = None
 
-from .config import _IMAGE_ERRORS
+# ParseError is malformed XML. defusedxml's refusal of entities is a ValueError,
+# and an unknown or unsupported encoding is a LookupError or ValueError.
+_XML_ERRORS = (ElementTree.ParseError, LookupError, ValueError)
 
 
 class EPUBValidationMixin:
@@ -52,7 +54,10 @@ class EPUBValidationMixin:
     @staticmethod
     def _href_target(source: str, href: str) -> tuple[str, str]:
         """Resolve an EPUB-relative href into a ZIP path and fragment."""
-        parsed = urlsplit(str(href).strip())
+        try:
+            parsed = urlsplit(str(href).strip())
+        except ValueError:  # such as an unclosed "[" in the host
+            return str(href), ""
         fragment = unquote(parsed.fragment)
         target = unquote(parsed.path)
         if not target:
@@ -67,7 +72,10 @@ class EPUBValidationMixin:
     @staticmethod
     def _is_external_href(href: str) -> bool:
         """Return whether an href is an external URL or a non-resource scheme."""
-        parsed = urlsplit(str(href).strip())
+        try:
+            parsed = urlsplit(str(href).strip())
+        except ValueError:
+            return False
         return bool(parsed.scheme or parsed.netloc) and parsed.scheme not in {"file"}
 
 
@@ -103,14 +111,14 @@ class EPUBValidationMixin:
                 if self._xml_local_name(root.tag) != "svg":
                     return False, "SVG root element is not <svg>"
                 return True, None
-            except ElementTree.ParseError:
+            except _XML_ERRORS:
                 return False, "SVG is not well-formed XML"
         if Image is not None:
             try:
                 with Image.open(BytesIO(data)) as image:
                     image.verify()
                 return True, None
-            except _IMAGE_ERRORS as exc:
+            except Exception as exc:  # Pillow's decoders raise many types.
                 return False, f"image cannot be decoded: {exc}"
         signatures = (
             data.startswith(b"\xff\xd8\xff"),
@@ -148,7 +156,7 @@ class EPUBValidationMixin:
         }
         try:
             archive = zipfile.ZipFile(output_path)
-        except (OSError, zipfile.BadZipFile) as exc:
+        except Exception as exc:  # zipfile raises many types on damage.
             add("error", "invalid-zip", f"EPUB is not a readable ZIP archive: {exc}")
             diagnostics["summary"] = {"error_count": 1, "warning_count": 0}
             return diagnostics
@@ -158,10 +166,22 @@ class EPUBValidationMixin:
             required = {"mimetype", "META-INF/container.xml"}
             for missing in sorted(required - names):
                 add("error", "missing-required-file", f"Missing required EPUB file: {missing}", missing)
-            bad_entry = archive.testzip()
-            if bad_entry is not None:
-                add("error", "corrupt-zip-entry", f"Corrupt ZIP entry: {bad_entry}", bad_entry)
-            if "mimetype" in names and archive.read("mimetype") != b"application/epub+zip":
+            for entry in archive.infolist():
+                try:
+                    with archive.open(entry) as content:
+                        while content.read(1 << 20):
+                            pass
+                except Exception:  # Each decompressor has its own error type.
+                    add("error", "corrupt-zip-entry", f"Corrupt ZIP entry: {entry.filename}", entry.filename)
+
+            def read(name: str) -> bytes:
+                """Read an entry; a corrupt one, reported above, counts as empty."""
+                try:
+                    return archive.read(name)
+                except Exception:
+                    return b""
+
+            if "mimetype" in names and read("mimetype") != b"application/epub+zip":
                 add("error", "invalid-mimetype", "EPUB mimetype is not exactly application/epub+zip", "mimetype")
             if "mimetype" in names and names and list(archive.namelist())[0] != "mimetype":
                 add("warning", "mimetype-order", "mimetype is not the first ZIP entry", "mimetype")
@@ -175,9 +195,9 @@ class EPUBValidationMixin:
             if "META-INF/container.xml" in names:
                 try:
                     container_root = ElementTree.fromstring(
-                        archive.read("META-INF/container.xml")
+                        read("META-INF/container.xml")
                     )
-                except ElementTree.ParseError as exc:
+                except _XML_ERRORS as exc:
                     add("error", "malformed-container", f"container.xml is malformed XML: {exc}", "META-INF/container.xml")
                 if container_root is not None:
                     rootfiles = [
@@ -196,8 +216,8 @@ class EPUBValidationMixin:
             spine_ids: list[str] = []
             if package_path:
                 try:
-                    package_root = ElementTree.fromstring(archive.read(package_path))
-                except (KeyError, ElementTree.ParseError) as exc:
+                    package_root = ElementTree.fromstring(read(package_path))
+                except _XML_ERRORS as exc:
                     add("error", "malformed-package", f"Package document is malformed XML: {exc}", package_path)
                 if package_root is not None:
                     for item in package_root.iter():
@@ -226,7 +246,7 @@ class EPUBValidationMixin:
                             and self._is_image_resource(item["path"], item["media_type"])
                         ):
                             valid_image, reason = self._validate_image_bytes(
-                                archive.read(item["path"]),
+                                read(item["path"]),
                                 item["path"],
                                 item["media_type"],
                             )
@@ -258,8 +278,8 @@ class EPUBValidationMixin:
             page_images: dict[str, int] = {}
             for path in sorted(xhtml_paths):
                 try:
-                    root = ElementTree.fromstring(archive.read(path))
-                except (KeyError, ElementTree.ParseError) as exc:
+                    root = ElementTree.fromstring(read(path))
+                except _XML_ERRORS as exc:
                     add("error", "malformed-xhtml", f"XHTML document is malformed XML: {exc}", path)
                     continue
                 parsed_docs[path] = root
@@ -338,7 +358,7 @@ class EPUBValidationMixin:
                     else:
                         try:
                             valid_image, reason = self._validate_image_bytes(
-                                archive.read(target), target, media_type
+                                read(target), target, media_type
                             )
                         except KeyError:
                             valid_image, reason = False, "image resource is missing"
@@ -351,7 +371,7 @@ class EPUBValidationMixin:
                 if item["media_type"] == "text/css" and item["path"] in names
             ):
                 try:
-                    css_text = archive.read(css_path).decode("utf-8")
+                    css_text = read(css_path).decode("utf-8")
                 except (UnicodeDecodeError, KeyError) as exc:
                     add("error", "invalid-stylesheet", f"Stylesheet cannot be decoded: {exc}", css_path)
                     continue
@@ -391,8 +411,8 @@ class EPUBValidationMixin:
             ):
                 path = manifest[ncx_path]["path"]
                 try:
-                    ncx_root = ElementTree.fromstring(archive.read(path))
-                except (KeyError, ElementTree.ParseError) as exc:
+                    ncx_root = ElementTree.fromstring(read(path))
+                except _XML_ERRORS as exc:
                     add("error", "malformed-ncx", f"NCX document is malformed XML: {exc}", path)
                     continue
                 for element in ncx_root.iter():

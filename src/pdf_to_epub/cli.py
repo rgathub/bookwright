@@ -19,7 +19,12 @@ try:
 except ImportError:
     epub = None
 
-from .config import _discard_temporary_output, _temporary_output_path, load_chapter_overrides
+from .config import (
+    _PDF_ERRORS,
+    _discard_temporary_output,
+    _temporary_output_path,
+    load_chapter_overrides,
+)
 from .epub_content import EPUBAssembler
 from .orchestrator import PDFToEPUBConverter
 from .pdf_pages import _same_path
@@ -489,7 +494,7 @@ Examples:
                         if chapter:
                             chapter.add_item(style)
                             chapters.append(chapter)
-            except (OSError, RuntimeError, ValueError) as e:
+            except _PDF_ERRORS as e:
                 failed = True
                 print(f"Warning: Could not process {pdf_file}: {e}")
                 traceback.print_exc()

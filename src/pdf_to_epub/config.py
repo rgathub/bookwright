@@ -10,12 +10,22 @@ import tempfile
 from typing import Any, Callable
 
 try:
+    import pymupdf
+except ImportError:
+    pymupdf = None
+
+try:
     from PIL import Image
 except ImportError:
     Image = None
 
 _DECOMPRESSION_ERRORS = (Image.DecompressionBombError,) if Image is not None else ()
-_IMAGE_ERRORS = (OSError, RuntimeError, ValueError) + _DECOMPRESSION_ERRORS
+# MuPDF's own errors derive from Exception directly, not from RuntimeError.
+_MUPDF_ERRORS = (pymupdf.mupdf.FzErrorBase,) if pymupdf is not None else ()
+# Pillow reports some damaged images as SyntaxError.
+_IMAGE_ERRORS = (OSError, RuntimeError, SyntaxError, ValueError) + _DECOMPRESSION_ERRORS + _MUPDF_ERRORS
+# What a damaged or unsupported PDF can raise while it is read.
+_PDF_ERRORS = (OSError, RuntimeError, TypeError, ValueError) + _MUPDF_ERRORS
 
 
 # Largest page render, in pixels: Pillow's default decompression-bomb limit.
