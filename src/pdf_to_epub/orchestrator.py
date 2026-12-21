@@ -334,8 +334,11 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
                     "ocr_diagnostics": worker._ocr_page_diagnostics,
                 }
         except _MUPDF_ERRORS as exc:
-            # MuPDF's errors can't be pickled to send them to the parent process.
-            raise RuntimeError(str(exc)) from None
+            message = str(exc)
+        # MuPDF's errors can't be pickled to send them to the parent process. Raise
+        # out here so that the new error doesn't hold on to the old one, which
+        # would keep the PDF open.
+        raise RuntimeError(message)
 
 
     def _effective_workers(self) -> int:
