@@ -15,6 +15,7 @@ from PIL import Image
 import pymupdf
 
 from pdf_to_epub import PDFToEPUBConverter, cli
+from pdf_to_epub.cbz import convert_pdf_to_cbz
 from pdf_to_epub.orchestrator import _parallel_worker_state
 from pdf_to_epub.validation import EPUBValidator
 
@@ -83,6 +84,52 @@ class MalformedPdfTests(unittest.TestCase):
             self.assertEqual(1, cli.main())
         self.assertIn("Could not process", out.getvalue())
         self.assertFalse(self.output.exists())
+
+
+class NotAPdfTests(unittest.TestCase):
+    """MuPDF opens images and e-books too, whatever the file is called."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.source = self.folder / "image.pdf"
+        # A 15-byte GIF that claims to be 2658 x 25125 pixels.
+        self.source.write_bytes(b"GIF87ab\n%b\n%\x00\x00\n")
+        self.output = self.folder / "book.epub"
+
+    def run_quietly(self, function, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(
+            io.StringIO()
+        ), mock.patch.object(pymupdf.Page, "get_pixmap") as render:
+            result = function(*args)
+        render.assert_not_called()
+        return result, out.getvalue()
+
+    def test_conversion_is_refused(self):
+        for workers in (1, 2):
+            with self.subTest(workers=workers):
+                converter = PDFToEPUBConverter(ocr_enabled=False, workers=workers)
+                converted, out = self.run_quietly(
+                    converter.convert, str(self.source), str(self.output)
+                )
+                self.assertFalse(converted)
+                self.assertIn("Not a PDF file", out)
+                self.assertEqual([self.source], list(self.folder.iterdir()))
+
+    def test_merge_is_refused(self):
+        args = ["pdf-to-epub", "-i", str(self.source), str(self.source), "-o", str(self.output), "--no-ocr"]
+        with mock.patch("sys.argv", args):
+            code, out = self.run_quietly(cli.main)
+        self.assertEqual(1, code)
+        self.assertIn("Not a PDF file", out)
+        self.assertFalse(self.output.exists())
+
+    def test_cbz_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "Not a PDF file"):
+            convert_pdf_to_cbz(self.source, self.folder / "book.cbz")
+        self.assertEqual([self.source], list(self.folder.iterdir()))
 
 
 class MalformedEpubTests(unittest.TestCase):

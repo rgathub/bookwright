@@ -133,6 +133,7 @@ settings such as the language or device starts fresh.
 | `--layout preserve` | Keep the PDF's line breaks within paragraphs, as for poems or recipes (default: `compact`, which joins the lines) |
 | `--quality N`, `--max-size WxH` | Set image quality and size (default: 85, 1200x1200) |
 | `--workers N` | Process pages in parallel, for a single PDF |
+| `--log-file FILE` | Append MuPDF's messages about damaged PDFs to a file instead of printing them |
 | `--progress-bar` | Show a progress bar; needs `tqdm` |
 | `--config settings.json` | Load options from a file |
 
@@ -191,8 +192,9 @@ converter = PDFToEPUBConverter(options=options)
 succeeded = converter.convert("input.pdf", "output.epub")
 ```
 
-`convert` returns `False` if the conversion fails. Log messages go to the
-`pdf_to_epub.orchestrator` logger.
+`convert` returns `False` if the conversion fails. Log messages go to loggers
+under `pdf_to_epub`; problems that MuPDF finds in a PDF are warnings from
+`pdf_to_epub.mupdf_log`.
 
 With `workers` above 1, pages are processed in separate processes. On Windows
 and macOS these processes import your script again, so put the conversion under

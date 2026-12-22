@@ -34,9 +34,11 @@ from .config import (
     _PDF_ERRORS,
     ConversionOptions,
     _discard_temporary_output,
+    _require_pdf,
     _temporary_output_path,
 )
 from .epub_content import EPUBAssembler, EPUBContentMixin
+from .mupdf_log import log_mupdf_messages, take_mupdf_messages
 from .ocr import OCRMixin
 from .pdf_pages import PDFPageMixin, _same_path
 from .validation import EPUBValidationMixin
@@ -52,6 +54,10 @@ def _initialize_parallel_worker(options: dict, pdf_path: str) -> None:
     worker.language = options["language"]
     worker._current_pdf_path = str(Path(pdf_path).resolve())
     _parallel_worker_state.converter = worker
+    # The parent process logs MuPDF's messages. A forked worker starts with a copy
+    # of the ones the parent already has.
+    pymupdf.TOOLS.mupdf_display_errors(False)
+    take_mupdf_messages()
     _parallel_worker_state.pdf_path = pdf_path
 logger = logging.getLogger(__name__)
 
@@ -332,13 +338,19 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
                     "stats": worker._stats,
                     "page_metadata": worker._page_metadata,
                     "ocr_diagnostics": worker._ocr_page_diagnostics,
+                    "mupdf_messages": take_mupdf_messages(),
                 }
         except _MUPDF_ERRORS as exc:
             message = str(exc)
+        except Exception as exc:
+            exc.mupdf_messages = take_mupdf_messages()
+            raise
         # MuPDF's errors can't be pickled to send them to the parent process. Raise
         # out here so that the new error doesn't hold on to the old one, which
         # would keep the PDF open.
-        raise RuntimeError(message)
+        error = RuntimeError(message)
+        error.mupdf_messages = take_mupdf_messages()
+        raise error
 
 
     def _effective_workers(self) -> int:
@@ -395,12 +407,18 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             initializer=_initialize_parallel_worker,
             initargs=(self._worker_options(), pdf_path),
         ) as executor:
-            return list(
-                executor.map(
+            results = []
+            try:
+                for result in executor.map(
                     self._process_parallel_page,
                     range(1, total_pages + 1),
-                )
-            )
+                ):
+                    self._worker_messages += result["mupdf_messages"]
+                    results.append(result)
+            except Exception as exc:
+                self._worker_messages += getattr(exc, "mupdf_messages", ())
+                raise
+            return results
 
 
     def _merge_page_result(
@@ -448,6 +466,12 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
         Returns:
             True if conversion was successful, False otherwise
         """
+        with log_mupdf_messages(pdf_path) as self._worker_messages:
+            return self._convert(pdf_path, output_path)
+
+
+    def _convert(self, pdf_path: str, output_path: str) -> bool:
+        """Do the work of ``convert``."""
         temporary_output: Path | None = None
         try:
             if _same_path(pdf_path, output_path):
@@ -465,6 +489,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             chapters = []
 
             with pymupdf.open(pdf_path) as doc:
+                _require_pdf(doc)
                 metadata = self._extract_pdf_metadata(doc, pdf_path)
                 self._stats["metadata"] = metadata
                 self.language = metadata["language"]

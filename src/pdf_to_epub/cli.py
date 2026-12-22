@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import sys
 import time
@@ -22,10 +23,12 @@ except ImportError:
 from .config import (
     _PDF_ERRORS,
     _discard_temporary_output,
+    _require_pdf,
     _temporary_output_path,
     load_chapter_overrides,
 )
 from .epub_content import EPUBAssembler
+from .mupdf_log import log_mupdf_messages
 from .orchestrator import PDFToEPUBConverter
 from .pdf_pages import _same_path
 
@@ -238,6 +241,12 @@ Examples:
     )
 
     parser.add_argument(
+        "--log-file",
+        metavar="FILE",
+        help="Append MuPDF's messages about damaged PDFs to this file instead of printing them",
+    )
+
+    parser.add_argument(
         "--repeated-header-action",
         "--running-header-action",
         dest="repeated_header_action",
@@ -411,6 +420,40 @@ Examples:
             print(f"Error: Output path must differ from input PDF: {pdf_file}")
             return 1
 
+    if not args.log_file:
+        return _run_conversion(args, width, height, chapter_overrides)
+
+    if not isinstance(args.log_file, str):
+        print("Error: The log file must be a file name")
+        return 1
+    for path in (*args.input, args.output, args.report, args.chapter_overrides, args.config):
+        if not isinstance(path, str):
+            continue
+        try:
+            # Appending through a link would change the file it points to.
+            linked = os.path.samefile(path, args.log_file)
+        except (OSError, ValueError):
+            linked = False
+        if linked or _same_path(path, args.log_file):
+            print(f"Error: The log file must differ from the other files: {path}")
+            return 1
+    try:
+        handler = logging.FileHandler(args.log_file, encoding="utf-8")
+    except OSError as exc:
+        print(f"Error: Could not open the log file: {exc}")
+        return 1
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    package_logger = logging.getLogger("pdf_to_epub")
+    package_logger.addHandler(handler)
+    try:
+        return _run_conversion(args, width, height, chapter_overrides)
+    finally:
+        package_logger.removeHandler(handler)
+        handler.close()
+
+
+def _run_conversion(args, width: int, height: int, chapter_overrides) -> int:
+    """Convert or merge the input files, once the options have been checked."""
     cache_dir = args.ocr_cache_dir
     if args.resume and not cache_dir:
         cache_dir = str(Path(args.output).with_suffix(".ocr-cache"))
@@ -470,7 +513,8 @@ Examples:
         for pdf_file in args.input:
             try:
                 converter._current_pdf_path = str(Path(pdf_file).resolve())
-                with pymupdf.open(pdf_file) as doc:
+                with log_mupdf_messages(pdf_file), pymupdf.open(pdf_file) as doc:
+                    _require_pdf(doc)
                     if not chapters:
                         converter._stats["metadata"] = converter._extract_pdf_metadata(
                             doc, pdf_file

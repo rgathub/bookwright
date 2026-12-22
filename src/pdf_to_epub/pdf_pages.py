@@ -102,8 +102,12 @@ class PDFPageMixin:
                 except (KeyError,) + _IMAGE_ERRORS:
                     continue
         if image_bytes is None:
+            # The cover is shrunk to max_image_size, so rendering a huge page at
+            # more than twice that size would only cost memory.
+            max_width, max_height = self.max_image_size
             try:
-                pixmap = page.get_pixmap(dpi=_render_dpi(page, 150), alpha=False)
+                dpi = _render_dpi(page, 150, max_pixels=4 * max_width * max_height)
+                pixmap = page.get_pixmap(dpi=dpi, alpha=False)
                 image_bytes = pixmap.tobytes("jpeg")
             except _IMAGE_ERRORS:
                 return
