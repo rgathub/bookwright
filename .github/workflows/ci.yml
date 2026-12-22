@@ -1,11 +1,19 @@
 name: CI
 
+# Pushes to other branches are tested through their pull request, and a release
+# tag through the push to main and the release workflow.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
+
+# A new push to a pull request replaces its running checks. Runs on main finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -15,8 +23,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
+      # Compiling every dependency up front takes longer than the tests save by it.
       - name: Install package
-        run: python -m pip install .
+        run: python -m pip install --no-compile .
       - name: Run tests
         run: python -m unittest discover -s tests -v
       - name: Build distributions
