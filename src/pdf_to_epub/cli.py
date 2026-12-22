@@ -243,7 +243,7 @@ Examples:
     parser.add_argument(
         "--log-file",
         metavar="FILE",
-        help="Append problems found in the PDFs to this file instead of printing them",
+        help="Append MuPDF's messages about damaged PDFs to this file instead of printing them",
     )
 
     parser.add_argument(
@@ -423,8 +423,18 @@ Examples:
     if not args.log_file:
         return _run_conversion(args, width, height, chapter_overrides)
 
+    if not isinstance(args.log_file, str):
+        print("Error: The log file must be a file name")
+        return 1
     for path in (*args.input, args.output, args.report, args.chapter_overrides, args.config):
-        if isinstance(path, str) and _same_path(path, args.log_file):
+        if not isinstance(path, str):
+            continue
+        try:
+            # Appending through a link would change the file it points to.
+            linked = os.path.samefile(path, args.log_file)
+        except (OSError, ValueError):
+            linked = False
+        if linked or _same_path(path, args.log_file):
             print(f"Error: The log file must differ from the other files: {path}")
             return 1
     try:

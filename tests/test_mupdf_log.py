@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import logging
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,7 +27,7 @@ def damaged_pdf(path: Path, pages: int = 1) -> Path:
             page = doc.new_page()
             page.insert_text((72, 72), f"Page {number + 1}")
             xref = page.get_contents()[0]
-            doc.update_stream(xref, doc.xref_stream(xref) + b"\n/Nope Do\n")
+            doc.update_stream(xref, doc.xref_stream(xref) + b"\n/Nope%d Do\n" % (number + 1))
         doc.save(path)
     pymupdf.TOOLS.reset_mupdf_warnings()
     return path
@@ -94,6 +95,41 @@ class MupdfLogTests(unittest.TestCase):
                 )
         self.assertEqual(before, self.pdf.read_bytes())
         self.assertFalse(self.output.exists())
+
+    def test_log_file_cannot_be_a_link_to_an_input(self):
+        link = self.folder / "link.log"
+        os.link(self.pdf, link)
+        before = self.pdf.read_bytes()
+        self.assertEqual(
+            1, self.run_cli("-i", self.pdf, "-o", self.output, "--log-file", link)
+        )
+        self.assertEqual(before, self.pdf.read_bytes())
+
+    def test_log_file_from_config_must_be_a_name(self):
+        config = self.folder / "settings.json"
+        config.write_text('{"log_file": 5}', encoding="utf-8")
+        self.assertEqual(
+            1, self.run_cli("-i", self.pdf, "-o", self.output, "--config", config)
+        )
+        self.assertIn("must be a file name", self.out.getvalue())
+
+    def test_failed_conversion_still_logs(self):
+        source = damaged_pdf(self.folder / "source.pdf", pages=3)
+        with pymupdf.open(source) as document:
+            pages = int(document.xref_get_key(document.pdf_catalog(), "Pages")[1].split()[0])
+            document.xref_set_key(pages, "Kids", f"[{document[0].xref} 0 R {document[1].xref} 0 R null]")
+            broken = self.folder / "broken.pdf"
+            document.save(broken)
+        for workers in (1, 2):
+            with self.subTest(workers=workers), self.assertLogs(LOGGER) as logs:
+                converter = PDFToEPUBConverter(ocr_enabled=False, workers=workers)
+                self.assertFalse(
+                    self.quietly(converter.convert, str(broken), str(self.output))
+                )
+            text = "\n".join(logs.output)
+            # Only the page's own worker reads page 2, before page 3 fails.
+            self.assertIn("Nope2", text)
+            self.assertIn("non-page object", text)
 
     def test_messages_are_limited_counted_and_cleaned(self):
         with self.assertLogs(LOGGER) as logs, log_mupdf_messages("x.pdf") as extra:

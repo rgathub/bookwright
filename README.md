@@ -133,7 +133,7 @@ settings such as the language or device starts fresh.
 | `--layout preserve` | Keep the PDF's line breaks within paragraphs, as for poems or recipes (default: `compact`, which joins the lines) |
 | `--quality N`, `--max-size WxH` | Set image quality and size (default: 85, 1200x1200) |
 | `--workers N` | Process pages in parallel, for a single PDF |
-| `--log-file FILE` | Append problems found in the PDFs to a file instead of printing them |
+| `--log-file FILE` | Append MuPDF's messages about damaged PDFs to a file instead of printing them |
 | `--progress-bar` | Show a progress bar; needs `tqdm` |
 | `--config settings.json` | Load options from a file |
 

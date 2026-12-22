@@ -342,10 +342,15 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
                 }
         except _MUPDF_ERRORS as exc:
             message = str(exc)
+        except Exception as exc:
+            exc.mupdf_messages = take_mupdf_messages()
+            raise
         # MuPDF's errors can't be pickled to send them to the parent process. Raise
         # out here so that the new error doesn't hold on to the old one, which
         # would keep the PDF open.
-        raise RuntimeError(message)
+        error = RuntimeError(message)
+        error.mupdf_messages = take_mupdf_messages()
+        raise error
 
 
     def _effective_workers(self) -> int:
@@ -402,12 +407,18 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             initializer=_initialize_parallel_worker,
             initargs=(self._worker_options(), pdf_path),
         ) as executor:
-            return list(
-                executor.map(
+            results = []
+            try:
+                for result in executor.map(
                     self._process_parallel_page,
                     range(1, total_pages + 1),
-                )
-            )
+                ):
+                    self._worker_messages += result["mupdf_messages"]
+                    results.append(result)
+            except Exception as exc:
+                self._worker_messages += getattr(exc, "mupdf_messages", ())
+                raise
+            return results
 
 
     def _merge_page_result(
@@ -497,7 +508,6 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
                         pdf_path, total_pages
                     )
                     for result in page_results:
-                        self._worker_messages += result.get("mupdf_messages", ())
                         page_num = result["page_num"]
                         self._report_progress(page_num, total_pages)
                         self._merge_page_result(
