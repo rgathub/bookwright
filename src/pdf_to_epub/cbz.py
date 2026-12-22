@@ -8,7 +8,13 @@ import zipfile
 
 import pymupdf
 
-from .config import _discard_temporary_output, _render_dpi, _temporary_output_path
+from .config import (
+    _discard_temporary_output,
+    _render_dpi,
+    _require_pdf,
+    _temporary_output_path,
+)
+from .mupdf_log import log_mupdf_messages
 
 IMAGE_EXTENSIONS = {"png": "png", "jpeg": "jpg"}
 
@@ -31,7 +37,8 @@ def convert_pdf_to_cbz(
     options = {"jpg_quality": quality} if image_format == "jpeg" else {}
     temporary: Path | None = None
     try:
-        with pymupdf.open(pdf_path) as document:
+        with log_mupdf_messages(pdf_path), pymupdf.open(pdf_path) as document:
+            _require_pdf(document)
             if document.needs_pass:
                 raise ValueError("PDF is password protected")
             pages = document.page_count

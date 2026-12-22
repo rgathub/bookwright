@@ -37,14 +37,24 @@ MAX_RENDER_PIXELS = 89_478_485
 def _render_dpi(page, dpi: int, max_pixels: int | None = None) -> int:
     """Return ``dpi``, lowered as needed so the page render stays under ``max_pixels``.
 
-    ``max_pixels`` defaults to ``MAX_RENDER_PIXELS``, read at call time.
+    ``max_pixels`` can only lower ``MAX_RENDER_PIXELS``, which is read at call time.
+    Raises ``ValueError`` for a page that is over the limit even at 1 DPI.
     """
-    if max_pixels is None:
+    if max_pixels is None or max_pixels > MAX_RENDER_PIXELS:
         max_pixels = MAX_RENDER_PIXELS
     area = page.rect.width * page.rect.height
     if area <= 0 or area * (dpi / 72) ** 2 <= max_pixels:
         return dpi
-    return max(1, int(72 * (max_pixels / area) ** 0.5))
+    dpi = int(72 * (max_pixels / area) ** 0.5)
+    if dpi < 1:
+        raise ValueError("Page is too large to render")
+    return dpi
+
+
+def _require_pdf(document) -> None:
+    """Reject the images, e-books and other files that MuPDF opens like PDFs."""
+    if not document.is_pdf:
+        raise ValueError("Not a PDF file")
 
 
 def _temporary_output_path(output_path: str | Path) -> Path:

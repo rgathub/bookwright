@@ -263,6 +263,54 @@ class RenderLimitTests(TempDirTestCase):
         self.assertLess(dpi, 300)
         self.assertLessEqual((14400 * dpi / 72) ** 2, MAX_RENDER_PIXELS)
 
+    def test_max_pixels_cannot_raise_the_limit(self):
+        page = mock.Mock(rect=pymupdf.Rect(0, 0, 14400, 14400))
+        self.assertEqual(
+            _render_dpi(page, 300, max_pixels=MAX_RENDER_PIXELS * 10),
+            _render_dpi(page, 300),
+        )
+
+    def test_cover_render_is_limited_by_the_cover_size(self):
+        converter = PDFToEPUBConverter(ocr_enabled=False)
+        for size, reduced in (((612, 792), False), ((1475, 13944), True)):
+            with self.subTest(size=size):
+                pdf = make_pdf(self.tmp / "page.pdf", ["x"], size=size)
+                with pymupdf.open(pdf) as doc, mock.patch.object(
+                    converter, "_resize_image", side_effect=lambda image: image.size
+                ):
+                    book = mock.Mock()
+                    converter._extract_cover(book, doc)
+                width, height = book.set_cover.call_args.args[1]
+                full = (size[0] * 150 / 72) * (size[1] * 150 / 72)
+                self.assertEqual(width * height < full * 0.9, reduced)
+                self.assertLessEqual(width * height, 2401 ** 2)
+                self.assertGreaterEqual(max(width, height), 1200)
+
+    def test_page_too_large_for_any_dpi_is_not_rendered(self):
+        pdf = self.tmp / "tall.pdf"
+        # A claimed height that damaged PDFs contain; new_page() cannot make it.
+        pdf.write_bytes(
+            b"%PDF-1.7\n1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n"
+            b"2 0 obj\n<</Type/Pages/Count 1/Kids[3 0 R]>>\nendobj\n"
+            b"3 0 obj\n<</Type/Page/Parent 2 0 R"
+            b"/MediaBox[0 0 300 30111111111111110]>>\nendobj\n"
+            b"trailer<</Root 1 0 R>>\n"
+        )
+        cbz = self.tmp / "tall.cbz"
+        epub = self.tmp / "tall.epub"
+        converter = PDFToEPUBConverter(ocr_enabled=False)
+        with mock.patch.object(pymupdf.Page, "get_pixmap") as render:
+            with self.assertRaisesRegex(ValueError, "too large to render"):
+                convert_pdf_to_cbz(pdf, cbz)
+            with pymupdf.open(pdf) as doc, self.assertRaisesRegex(
+                ValueError, "too large to render"
+            ):
+                converter._ocr_attempt(doc[0], None, 300, False, True)
+            self.assertTrue(converter.convert(str(pdf), str(epub)))
+        render.assert_not_called()
+        self.assertFalse(cbz.exists())
+        self.assertTrue(epub.exists())
+
     def test_huge_page_is_rendered_within_budget(self):
         pdf = make_pdf(self.tmp / "big.pdf", ["x"], size=(14400, 14400))
         output = self.tmp / "big.cbz"
