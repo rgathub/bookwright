@@ -1,11 +1,19 @@
 name: CI
 
+# Pushes to other branches are tested through their pull request, and a release
+# tag through the push to main and the release workflow.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
+
+# A new push to a pull request replaces its running checks. Runs on main finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   test:
