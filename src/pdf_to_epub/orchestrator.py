@@ -40,7 +40,7 @@ from .config import (
 from .epub_content import EPUBAssembler, EPUBContentMixin
 from .mupdf_log import log_mupdf_messages, take_mupdf_messages
 from .ocr import OCRMixin
-from .pdf_pages import PDFPageMixin, _same_file, _same_path
+from .pdf_pages import PDFPageMixin, _same_file
 from .validation import EPUBValidationMixin
 
 # Per-process worker state. Each pool process has its own converter, because
@@ -474,7 +474,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
         """Do the work of ``convert``."""
         temporary_output: Path | None = None
         try:
-            if _same_path(pdf_path, output_path):
+            if _same_file(pdf_path, output_path):
                 raise ValueError("Input and output paths must be different.")
             if self.report_path and any(
                 _same_file(path, self.report_path) for path in (pdf_path, output_path)
@@ -860,10 +860,12 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             ),
         }
         try:
+            # A link to a new output can only be recognised now that it exists.
+            if _same_file(output_path, self.report_path):
+                raise ValueError("it is the output file")
             report_path = Path(self.report_path)
             report_path.parent.mkdir(parents=True, exist_ok=True)
-            with report_path.open("w", encoding="utf-8") as handle:
-                json.dump(report, handle, indent=2)
+            report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
         except (OSError, TypeError, ValueError) as exc:
             print(f"Warning: Could not write report '{self.report_path}': {exc}")
 

@@ -42,7 +42,7 @@ class EPUBAssembler:
             raise
         except Exception as exc:
             # Callers handle RuntimeError, but not lxml's or zipfile's own errors.
-            raise RuntimeError(f"Could not write the EPUB: {exc}") from exc
+            raise RuntimeError(f"Could not write the EPUB: {exc!r}") from exc
 
 
 class EPUBContentMixin:

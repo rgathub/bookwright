@@ -30,7 +30,7 @@ from .config import (
 from .epub_content import EPUBAssembler
 from .mupdf_log import log_mupdf_messages
 from .orchestrator import PDFToEPUBConverter
-from .pdf_pages import _same_file, _same_path
+from .pdf_pages import _same_file
 
 def _config_value(action: argparse.Action, value):
     """Apply the type, choice and flag checks that argparse skips for defaults."""
@@ -416,7 +416,7 @@ Examples:
         if not os.path.isfile(pdf_file):
             print(f"Error: Input file not found: {pdf_file}")
             return 1
-        if _same_path(pdf_file, args.output):
+        if _same_file(pdf_file, args.output):
             print(f"Error: Output path must differ from input PDF: {pdf_file}")
             return 1
 
@@ -553,38 +553,38 @@ def _run_conversion(args, width: int, height: int, chapter_overrides) -> int:
 
         temporary_output: Path | None = None
         try:
-            temporary_output = _temporary_output_path(output_path)
-            EPUBAssembler(args.quality).write(temporary_output, epub_book)
-        except (OSError, RuntimeError, ValueError) as e:
-            _discard_temporary_output(temporary_output)
-            print(f"Error writing merged EPUB '{output_path}': {e}")
-            return 1
-
-        validation_failed = False
-        if args.validate:
-            validation = converter.validate_epub_diagnostics(temporary_output)
-            converter._stats["validation"] = validation
-            if not validation["valid"]:
-                validation_failed = True
-                print(
-                    f"Error: EPUB validation failed: {output_path} "
-                    f"({len(validation['errors'])} error(s), "
-                    f"{len(validation['warnings'])} warning(s))"
-                )
-        if failed or validation_failed:
-            # Never replace an existing book with a partial or invalid merge.
-            _discard_temporary_output(temporary_output)
-            temporary_output = None
-            if failed:
-                print(f"Error: not writing '{output_path}' because an input failed.")
-        else:
             try:
-                os.replace(temporary_output, output_path)
-                temporary_output = None
-            except OSError as exc:
-                _discard_temporary_output(temporary_output)
-                print(f"Error writing merged EPUB '{output_path}': {exc}")
+                temporary_output = _temporary_output_path(output_path)
+                EPUBAssembler(args.quality).write(temporary_output, epub_book)
+            except (OSError, RuntimeError, ValueError) as e:
+                print(f"Error writing merged EPUB '{output_path}': {e}")
+                traceback.print_exc()
                 return 1
+
+            validation_failed = False
+            if args.validate:
+                validation = converter.validate_epub_diagnostics(temporary_output)
+                converter._stats["validation"] = validation
+                if not validation["valid"]:
+                    validation_failed = True
+                    print(
+                        f"Error: EPUB validation failed: {output_path} "
+                        f"({len(validation['errors'])} error(s), "
+                        f"{len(validation['warnings'])} warning(s))"
+                    )
+            if failed or validation_failed:
+                # Never replace an existing book with a partial or invalid merge.
+                if failed:
+                    print(f"Error: not writing '{output_path}' because an input failed.")
+            else:
+                try:
+                    os.replace(temporary_output, output_path)
+                    temporary_output = None
+                except OSError as exc:
+                    print(f"Error writing merged EPUB '{output_path}': {exc}")
+                    return 1
+        finally:
+            _discard_temporary_output(temporary_output)
         converter._stats["elapsed_seconds"] = round(
             time.perf_counter() - merge_started, 3
         )

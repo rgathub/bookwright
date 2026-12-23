@@ -6,8 +6,10 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -48,6 +50,22 @@ class OutputSafetyTests(unittest.TestCase):
             contextlib.redirect_stderr(io.StringIO()),
         ):
             return cli.main(), out.getvalue()
+
+    def folder_link(self) -> Path:
+        """Return another path to the test folder."""
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        link = Path(outside.name) / "link"
+        if os.name == "nt":  # Junctions, unlike symbolic links, need no special rights.
+            subprocess.run(
+                ["cmd", "/c", "mklink", "/J", str(link), str(self.folder)],
+                check=True, capture_output=True,
+            )
+            self.addCleanup(os.rmdir, link)
+        else:
+            link.symlink_to(self.folder, target_is_directory=True)
+            self.addCleanup(link.unlink)
+        return link
 
     def assert_files_untouched(self):
         self.assertEqual(self.original, self.pdf.read_bytes())
@@ -117,6 +135,56 @@ class OutputSafetyTests(unittest.TestCase):
                     result, out = self.convert(report_path=report)
                     self.assertFalse(result)
                     self.assertIn("report", out)
+                    self.assert_files_untouched()
+
+    def test_output_cannot_reach_an_input_through_a_link(self):
+        alias = self.folder_link() / self.pdf.name
+        for inputs in ([self.pdf], [self.pdf, self.pdf]):
+            with self.subTest(inputs=len(inputs)):
+                code, out = self.run_cli("-i", *inputs, "-o", alias)
+                self.assertEqual(1, code)
+                self.assertIn("must differ", out)
+                self.assert_files_untouched()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            converter = PDFToEPUBConverter(ocr_enabled=False)
+            self.assertFalse(converter.convert(str(self.pdf), str(alias)))
+        self.assert_files_untouched()
+
+    def test_report_cannot_reach_a_new_output_through_a_link(self):
+        link = self.folder_link()
+        for number, inputs in enumerate(([self.pdf], [self.pdf, self.pdf])):
+            with self.subTest(inputs=len(inputs)):
+                output = self.folder / f"new{number}.epub"
+                code, out = self.run_cli("-i", *inputs, "-o", output, "--report", link / output.name)
+                self.assertEqual(0, code)
+                self.assertIn("Could not write report", out)
+                self.assertTrue(zipfile.is_zipfile(output))
+
+    def test_report_that_cannot_be_encoded_keeps_the_old_one(self):
+        self.report.write_text("old", encoding="utf-8")
+        with mock.patch.object(
+            PDFToEPUBConverter, "preflight_environment", return_value={"bad": object()}
+        ):
+            result, out = self.convert(report_path=str(self.report))
+        self.assertTrue(result)
+        self.assertIn("Could not write report", out)
+        self.assertEqual("old", self.report.read_text(encoding="utf-8"))
+
+    def test_merge_leaves_no_temporary_file_when_interrupted(self):
+        with (
+            mock.patch.object(epub.EpubWriter, "_write_items", side_effect=KeyboardInterrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            self.run_cli("-i", self.pdf, self.pdf, "-o", self.output)
+        self.assert_files_untouched()
+
+    def test_unexpected_write_error_is_named(self):
+        with mock.patch.object(epub.EpubWriter, "_write_items", side_effect=MemoryError):
+            for inputs in ([self.pdf], [self.pdf, self.pdf]):
+                with self.subTest(inputs=len(inputs)):
+                    code, out = self.run_cli("-i", *inputs, "-o", self.output)
+                    self.assertEqual(1, code)
+                    self.assertIn("MemoryError", out)
                     self.assert_files_untouched()
 
     def test_an_existing_report_is_still_replaced(self):
