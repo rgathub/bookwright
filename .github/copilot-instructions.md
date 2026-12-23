@@ -12,8 +12,9 @@ The conversion flow is composed from independent responsibility modules:
 
 - `orchestrator.py` owns public lifecycle coordination, worker management,
   reporting, chapter discovery, and composition of the processing mixins.
-- `config.py` owns conversion options, temporary-output helpers, and chapter
-  override parsing.
+- `config.py` owns conversion options, temporary-output helpers, chapter
+  override parsing, the page render size limit, and the exception groups that
+  damaged PDFs and images can raise.
 - `pdf_pages.py` owns PyMuPDF page access, metadata, native text extraction,
   page-level image extraction, and page/chapter processing.
 - `ocr.py` owns EasyOCR lifecycle, preprocessing, retries, diagnostics, and
@@ -22,6 +23,8 @@ The conversion flow is composed from independent responsibility modules:
   and book-level content semantics.
 - `validation.py` owns structural EPUB, XML, resource-link, accessibility,
   and quality diagnostics.
+- `mupdf_log.py` owns collecting MuPDF's messages about damaged PDFs and logging
+  them as warnings; both the EPUB and CBZ conversions use it.
 - `cli.py` owns argument/config parsing and calls the public orchestrator;
   `__main__.py` and the console-script entry point call it.
 - `cbz.py` owns page rendering to CBZ archives and `cbz_cli.py` owns the
@@ -32,9 +35,9 @@ The conversion flow is composed from independent responsibility modules:
 The converter processes pages lazily, optionally performs EasyOCR, assembles EPUB
 chapters and TOC metadata, and records JSON-compatible statistics. OCR cache
 and resume behavior is per PDF/page. Page workers are opt-in: serial processing
-is the default, CPU OCR is capped at two workers, and CUDA/auto OCR remains
-serial because OCR readers are not safely shared across threads. Multi-input
-merging remains serial.
+is the default, and parallel workers are separate processes because PyMuPDF is not
+safe to use from several threads. They are capped at four without OCR and two with
+CPU OCR, and CUDA/auto OCR remains serial. Multi-input merging remains serial.
 
 Output files are written to a temporary file beside the requested destination,
 optionally validated, and only then replaced into place. Preserve this
@@ -98,8 +101,8 @@ python -m pdf_to_epub -i input.pdf -o output.epub --no-ocr
   without the OCR runtime.
 - Keep both Windows and Linux path semantics in mind. Path comparisons are
   absolute and use `os.path.normcase`, so they ignore case only on Windows.
-  CI runs the tests on Windows; the release workflow runs on Linux. Use
-  `pathlib` rather than hard-coded separators.
+  CI runs the tests on Windows; the release and fuzzing workflows run on Linux.
+  Use `pathlib` rather than hard-coded separators.
 - Use `ConversionOptions` for library-facing option groups and retain the
   engine's option names and defaults when adding or changing options.
 - Progress callbacks receive structured dictionaries such as
@@ -113,6 +116,10 @@ python -m pdf_to_epub -i input.pdf -o output.epub --no-ocr
 - Tests use the standard library `unittest` runner and are dependency-light;
   test package wiring, compatibility behavior, path semantics, callbacks, and
   validation without requiring large PDF fixtures or GPU OCR.
+- Input PDFs are untrusted. Open them inside `log_mupdf_messages`, reject other
+  file types with `_require_pdf`, and choose render sizes with `_render_dpi`. The
+  fuzz targets in `fuzz/` run with ClusterFuzzLite on pull requests that change
+  the code, and weekly.
 - The version is defined in `src/pdf_to_epub/_version.py`. Pushing a tag such
   as `v0.1.0` runs the release workflow on Linux: it checks the tag matches
   `__version__`, runs the tests, builds, and publishes the `bookwright`
