@@ -30,7 +30,7 @@ from .config import (
 from .epub_content import EPUBAssembler
 from .mupdf_log import log_mupdf_messages
 from .orchestrator import PDFToEPUBConverter
-from .pdf_pages import _same_path
+from .pdf_pages import _same_file, _same_path
 
 def _config_value(action: argparse.Action, value):
     """Apply the type, choice and flag checks that argparse skips for defaults."""
@@ -420,23 +420,23 @@ Examples:
             print(f"Error: Output path must differ from input PDF: {pdf_file}")
             return 1
 
+    # Writing the report or log must not destroy another file, even through a link.
+    others = [*args.input, args.output, args.chapter_overrides, args.config]
+    for name, target in (("report", args.report), ("log file", args.log_file)):
+        if not target:
+            continue
+        if not isinstance(target, str):
+            print(f"Error: The {name} must be a file name")
+            return 1
+        for path in others:
+            if isinstance(path, str) and _same_file(path, target):
+                print(f"Error: The {name} must differ from the other files: {path}")
+                return 1
+        others.append(target)
+
     if not args.log_file:
         return _run_conversion(args, width, height, chapter_overrides)
 
-    if not isinstance(args.log_file, str):
-        print("Error: The log file must be a file name")
-        return 1
-    for path in (*args.input, args.output, args.report, args.chapter_overrides, args.config):
-        if not isinstance(path, str):
-            continue
-        try:
-            # Appending through a link would change the file it points to.
-            linked = os.path.samefile(path, args.log_file)
-        except (OSError, ValueError):
-            linked = False
-        if linked or _same_path(path, args.log_file):
-            print(f"Error: The log file must differ from the other files: {path}")
-            return 1
     try:
         handler = logging.FileHandler(args.log_file, encoding="utf-8")
     except OSError as exc:

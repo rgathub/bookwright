@@ -40,7 +40,7 @@ from .config import (
 from .epub_content import EPUBAssembler, EPUBContentMixin
 from .mupdf_log import log_mupdf_messages, take_mupdf_messages
 from .ocr import OCRMixin
-from .pdf_pages import PDFPageMixin, _same_path
+from .pdf_pages import PDFPageMixin, _same_file, _same_path
 from .validation import EPUBValidationMixin
 
 # Per-process worker state. Each pool process has its own converter, because
@@ -476,6 +476,10 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
         try:
             if _same_path(pdf_path, output_path):
                 raise ValueError("Input and output paths must be different.")
+            if self.report_path and any(
+                _same_file(path, self.report_path) for path in (pdf_path, output_path)
+            ):
+                raise ValueError("The report must differ from the input and output.")
             started = time.perf_counter()
             self._current_pdf_path = str(Path(pdf_path).resolve())
             self._stats = self._new_stats()

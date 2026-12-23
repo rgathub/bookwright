@@ -30,7 +30,19 @@ class EPUBAssembler:
     def write(self, output_path: str | Path, book: Any) -> None:
         if epub is None:
             raise RuntimeError("EbookLib is required for EPUB assembly")
-        epub.write_epub(str(output_path), book, {"image_quality": self.image_quality, "epub3_landmark": True})
+        options = {
+            "image_quality": self.image_quality,
+            "epub3_landmark": True,
+            # Without this, EbookLib hides a failed write and leaves a partial file.
+            "raise_exceptions": True,
+        }
+        try:
+            epub.write_epub(str(output_path), book, options)
+        except OSError:
+            raise
+        except Exception as exc:
+            # Callers handle RuntimeError, but not lxml's or zipfile's own errors.
+            raise RuntimeError(f"Could not write the EPUB: {exc}") from exc
 
 
 class EPUBContentMixin:

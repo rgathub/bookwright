@@ -11,8 +11,8 @@ usage, and [CONTRIBUTING.md](CONTRIBUTING.md) covers the development workflow.
 
 ## Goals that shape the design
 
-- **Never damage an existing output.** A new file should replace the old one only when it is
-  complete. [Writing](#3-writing) lists two gaps in this.
+- **Never damage an existing output.** A new file replaces the old one only when it is
+  complete.
 - **PDFs are untrusted.** A damaged or hostile file should fail with a message, not crash or
   use up the computer's memory.
 - **OCR is optional.** EasyOCR and PyTorch are large, so everything else works without them.
@@ -89,20 +89,13 @@ Some decisions need every page, so they run after the last one:
 
 The book is written to a temporary file in the output's folder. With `--validate` it is
 checked there, and any error stops the conversion; warnings appear only in the report.
-`os.replace` then puts it in place in one step. The temporary file is removed on every failure
-that Bookwright detects.
+`os.replace` then puts it in place in one step. The temporary file is removed on every failure.
+EbookLib hides write errors by default, so `EPUBAssembler.write` tells it to raise them.
 
-`convert` returns `False` for the errors that a bad PDF can cause. Other exceptions are bugs
-and are not hidden. `--report` writes the settings, statistics, OCR confidence and validation
-results as JSON.
-
-Known gaps:
-
-- EbookLib reports a failed write, such as a full disk, only through a return value that
-  `EPUBAssembler.write` ignores. An incomplete EPUB can then replace a good one and count as a
-  success. `--validate` catches this.
-- The report is written straight to its path, which is not compared with the input or output.
-  Pointing `--report` at either one overwrites it.
+`convert` returns `False` for the errors that a bad PDF or a failed write can cause. Other
+exceptions are bugs and are not hidden. `--report` writes the settings, statistics, OCR
+confidence and validation results as JSON. A report path that is the input or the output is
+refused, and the command line also refuses the chapter overrides and config files.
 
 ### Merging
 
