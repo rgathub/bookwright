@@ -34,6 +34,17 @@ def _same_path(first: str | Path, second: str | Path) -> bool:
     )
 
 
+def _same_file(first: str | Path, second: str | Path) -> bool:
+    """Like ``_same_path``, but also true for links to the same existing file."""
+    import os
+    try:
+        if os.path.samefile(first, second):
+            return True
+    except (OSError, ValueError):
+        pass  # One of them does not exist yet.
+    return _same_path(first, second)
+
+
 class PDFPageExtractor:
     """Lazily expose page count and page iteration through PyMuPDF."""
 
