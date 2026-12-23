@@ -233,7 +233,7 @@ crash, the workflow run has the file that caused it as an artifact.
 
 ### Project layout
 
-[ARCHITECTURE.md](ARCHITECTURE.md) explains how the code fits together. Everything
+[ARCHITECTURE.md](https://github.com/rgathub/bookwright/blob/main/ARCHITECTURE.md) explains how the code fits together. Everything
 is in `src\pdf_to_epub\`:
 
 | File | Purpose |
@@ -263,7 +263,7 @@ version in a pull request and tag the merge commit after it merges.
 
 ## License
 
-Bookwright's own code is under the [MIT License](LICENSE).
+Bookwright's own code is under the [MIT License](https://github.com/rgathub/bookwright/blob/main/LICENSE).
 
 It depends on [PyMuPDF](https://pymupdf.readthedocs.io/), which is available
 under the GNU AGPL 3.0 or a commercial license from Artifex, and on
