@@ -223,8 +223,8 @@ python -m pip install build
 python -m build
 ```
 
-GitHub Actions runs the tests and the build on Windows for every push and pull
-request. It does not test OCR.
+GitHub Actions runs the tests and the build on Windows for every pull request and
+every push to `main`. It does not test OCR.
 
 The fuzz targets in `fuzz\` feed damaged PDF and EPUB files to Bookwright. GitHub
 Actions runs them with [ClusterFuzzLite](https://google.github.io/clusterfuzzlite/)
@@ -233,7 +233,8 @@ crash, the workflow run has the file that caused it as an artifact.
 
 ### Project layout
 
-Everything is in `src\pdf_to_epub\`:
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how the code fits together. Everything
+is in `src\pdf_to_epub\`:
 
 | File | Purpose |
 |---|---|
@@ -244,6 +245,7 @@ Everything is in `src\pdf_to_epub\`:
 | `ocr.py` | EasyOCR, retries and caching |
 | `epub_content.py` | EPUB content and assembly |
 | `validation.py` | EPUB checks |
+| `mupdf_log.py` | Logging of MuPDF's messages about damaged PDFs |
 | `cbz_cli.py` | `pdf-to-cbz` command |
 | `cbz.py` | CBZ conversion |
 | `self_check.py` | Quick check that the package loads |
