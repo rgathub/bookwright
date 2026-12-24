@@ -80,7 +80,7 @@ class MalformedPdfTests(unittest.TestCase):
         out = io.StringIO()
         with mock.patch("sys.argv", args), contextlib.redirect_stdout(
             out
-        ), contextlib.redirect_stderr(io.StringIO()):
+        ), contextlib.redirect_stderr(out):
             self.assertEqual(1, cli.main())
         self.assertIn("Could not process", out.getvalue())
         self.assertFalse(self.output.exists())
@@ -101,7 +101,7 @@ class NotAPdfTests(unittest.TestCase):
     def run_quietly(self, function, *args):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(
-            io.StringIO()
+            out
         ), mock.patch.object(pymupdf.Page, "get_pixmap") as render:
             result = function(*args)
         render.assert_not_called()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import sys
 from io import BytesIO
 from pathlib import Path
 from typing import Iterator
@@ -442,7 +443,7 @@ class PDFPageMixin:
             except RuntimeError as exc:
                 self._stats["ocr_failures"] += 1
                 self._record_ocr_failure(page_num, str(exc))
-                print(f"Warning: OCR unavailable on page {page_num}: {exc}")
+                print(f"Warning: OCR unavailable on page {page_num}: {exc}", file=sys.stderr)
             header_candidates.extend(
                 line for line in header_text.splitlines() if line.strip()
             )
@@ -501,7 +502,7 @@ class PDFPageMixin:
                 images_to_embed.append((img_index, html_img, top, insertion_index))
 
             except (KeyError, TypeError) + _IMAGE_ERRORS as e:
-                print(f"Warning: Could not extract image {img_index}: {e}")
+                print(f"Warning: Could not extract image {img_index}: {e}", file=sys.stderr)
 
         if self.image_placement == "position":
             images_to_embed.sort(key=lambda item: (item[2], item[0]))

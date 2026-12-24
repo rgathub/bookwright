@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -247,7 +248,7 @@ class OCRMixin:
         except (AssertionError, OSError, RuntimeError, TypeError, ValueError):
             if not self._ocr_gpu:
                 raise
-            print("Warning: GPU OCR failed; retrying this page on CPU.")
+            print("Warning: GPU OCR failed; retrying this page on CPU.", file=sys.stderr)
             self._ocr_reader = easyocr.Reader(
                 self._ocr_languages(),
                 gpu=False,
@@ -338,7 +339,7 @@ class OCRMixin:
             return False
         available = bool(torch.cuda.is_available())
         if self.ocr_device == "cuda" and not available:
-            print("Warning: CUDA requested but unavailable; using CPU.")
+            print("Warning: CUDA requested but unavailable; using CPU.", file=sys.stderr)
             return False
         return available
 
@@ -473,7 +474,7 @@ class OCRMixin:
             os.replace(temporary, cache_file)
             temporary = None
         except (OSError, TypeError, ValueError):
-            print(f"Warning: Could not save OCR cache: {cache_file}")
+            print(f"Warning: Could not save OCR cache: {cache_file}", file=sys.stderr)
         finally:
             _discard_temporary_output(temporary)
 

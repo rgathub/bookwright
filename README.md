@@ -192,7 +192,8 @@ converter = PDFToEPUBConverter(options=options)
 succeeded = converter.convert("input.pdf", "output.epub")
 ```
 
-`convert` returns `False` if the conversion fails. Log messages go to loggers
+`convert` returns `False` if the conversion fails, and prints errors and warnings
+to stderr. Log messages go to loggers
 under `pdf_to_epub`; problems that MuPDF finds in a PDF are warnings from
 `pdf_to_epub.mupdf_log`.
 
@@ -223,8 +224,9 @@ python -m pip install build
 python -m build
 ```
 
-GitHub Actions runs the tests and the build on Windows for every pull request and
-every push to `main`. It does not test OCR.
+GitHub Actions runs the tests and the build for every pull request and every push
+to `main`: on Windows with the newest dependencies, and on Linux with the exact
+versions that releases are built from. It does not test OCR.
 
 The fuzz targets in `fuzz\` feed damaged PDF and EPUB files to Bookwright. GitHub
 Actions runs them with [ClusterFuzzLite](https://google.github.io/clusterfuzzlite/)

@@ -111,7 +111,7 @@ class MupdfLogTests(unittest.TestCase):
         self.assertEqual(
             1, self.run_cli("-i", self.pdf, "-o", self.output, "--config", config)
         )
-        self.assertIn("must be a file name", self.out.getvalue())
+        self.assertIn("must be a file name", self.err.getvalue())
 
     def test_failed_conversion_still_logs(self):
         source = damaged_pdf(self.folder / "source.pdf", pages=3)

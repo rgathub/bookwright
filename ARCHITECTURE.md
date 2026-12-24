@@ -181,7 +181,8 @@ and catch `_PDF_ERRORS`: MuPDF's errors are not `RuntimeError`s.
 ## Tests, fuzzing and releases
 
 - **Tests** use `unittest`, build the PDFs they need with PyMuPDF, and run without OCR packages
-  or a GPU. CI runs them and builds the package on Windows. Real OCR is not tested.
+  or a GPU. CI runs them and builds the package on Windows with the
+  newest dependencies, and on Linux with the ones pinned for releases. Real OCR is not tested.
 - **Fuzzing** (`fuzz/`) has two targets, run by ClusterFuzzLite: one converts damaged PDFs, the
   other validates damaged EPUBs. Any exception that escapes is a bug.
 - **Releases** start from a version tag. One job tests and builds on Linux from packages pinned

@@ -362,6 +362,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
                 "Warning: parallel OCR is disabled for auto/CUDA devices; "
                 "use --ocr-device cpu to parallelize OCR.",
                 flush=True,
+                file=sys.stderr,
             )
             return 1
         limit = 2 if self.ocr_enabled else 4
@@ -369,6 +370,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             print(
                 f"Warning: limiting page workers to {limit} to control memory use.",
                 flush=True,
+                file=sys.stderr,
             )
         return min(self.workers, limit)
 
@@ -546,7 +548,8 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
                     print(
                         f"Error: EPUB validation failed: {output_path} "
                         f"({len(validation['errors'])} error(s), "
-                        f"{len(validation['warnings'])} warning(s))"
+                        f"{len(validation['warnings'])} warning(s))",
+                        file=sys.stderr,
                     )
                     self._stats["elapsed_seconds"] = round(
                         time.perf_counter() - started, 3
@@ -565,7 +568,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
 
         except _PDF_ERRORS as e:
             logger.error("Conversion failed for %s: %s", pdf_path, e)
-            print(f"Error converting {pdf_path}: {e}")
+            print(f"Error converting {pdf_path}: {e}", file=sys.stderr)
             traceback.print_exc()
             return False
         finally:
@@ -867,7 +870,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             report_path.parent.mkdir(parents=True, exist_ok=True)
             report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
         except (OSError, TypeError, ValueError) as exc:
-            print(f"Warning: Could not write report '{self.report_path}': {exc}")
+            print(f"Warning: Could not write report '{self.report_path}': {exc}", file=sys.stderr)
 
 
     def _identify_chapters(

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import re
+import sys
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -350,7 +351,7 @@ class EPUBContentMixin:
                 raise RuntimeError(
                     "Image exceeds Pillow's decompression safety limit."
                 ) from e
-            print(f"Warning: Could not resize image: {e}")
+            print(f"Warning: Could not resize image: {e}", file=sys.stderr)
             # Convert original to JPEG if resizing fails
             img_buffer = BytesIO()
             pil_img.convert("RGB").save(
