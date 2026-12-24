@@ -35,7 +35,7 @@ class OutputSafetyTests(unittest.TestCase):
 
     def convert(self, **options) -> tuple[bool, str]:
         out = io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             result = PDFToEPUBConverter(ocr_enabled=False, **options).convert(
                 str(self.pdf), str(self.output)
             )
@@ -47,7 +47,7 @@ class OutputSafetyTests(unittest.TestCase):
         with (
             mock.patch("sys.argv", argv),
             contextlib.redirect_stdout(out),
-            contextlib.redirect_stderr(io.StringIO()),
+            contextlib.redirect_stderr(out),
         ):
             return cli.main(), out.getvalue()
 

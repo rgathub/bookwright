@@ -40,7 +40,7 @@ class OCRCacheTests(unittest.TestCase):
 
     def save(self, results):
         output = io.StringIO()
-        with contextlib.redirect_stdout(output):
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
             self.converter()._save_ocr_cache(self.cache_file, results, (100, 200))
         return output.getvalue()
 

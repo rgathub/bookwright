@@ -326,7 +326,7 @@ Examples:
                 }
             )
         except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
-            print(f"Error: Could not load config '{probe_args.config}': {exc}")
+            print(f"Error: Could not load config '{probe_args.config}': {exc}", file=sys.stderr)
             return 1
 
     args = parser.parse_args()
@@ -343,14 +343,15 @@ Examples:
         print(
             "Error: missing required dependencies: "
             + ", ".join(missing)
-            + ". Install pymupdf, ebooklib, and Pillow."
+            + ". Install pymupdf, ebooklib, and Pillow.",
+            file=sys.stderr,
         )
         return 1
 
     try:
         chapter_overrides = load_chapter_overrides(args.chapter_overrides)
     except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
-        print(f"Error: Could not load chapter overrides: {exc}")
+        print(f"Error: Could not load chapter overrides: {exc}", file=sys.stderr)
         return 1
 
     # Parse max size
@@ -358,46 +359,47 @@ Examples:
         width, height = map(int, str(args.max_size).lower().split("x"))
     except (TypeError, ValueError):
         print(
-            f"Error: Invalid max-size format '{args.max_size}'. Use WxH format (e.g., 1200x1200)"
+            f"Error: Invalid max-size format '{args.max_size}'. Use WxH format (e.g., 1200x1200)",
+            file=sys.stderr,
         )
         return 1
     try:
         args.workers = int(args.workers)
     except (TypeError, ValueError):
-        print("Error: workers must be a positive integer.")
+        print("Error: workers must be a positive integer.", file=sys.stderr)
         return 1
     if width <= 0 or height <= 0:
-        print("Error: max-size dimensions must be positive.")
+        print("Error: max-size dimensions must be positive.", file=sys.stderr)
         return 1
     if args.ocr_dpi <= 0:
-        print("Error: ocr-dpi must be positive.")
+        print("Error: ocr-dpi must be positive.", file=sys.stderr)
         return 1
     if not 0 <= args.ocr_confidence <= 1:
-        print("Error: ocr-confidence must be between 0 and 1.")
+        print("Error: ocr-confidence must be between 0 and 1.", file=sys.stderr)
         return 1
     if not 0 <= args.ocr_retry_confidence <= 1:
-        print("Error: ocr-retry-confidence must be between 0 and 1.")
+        print("Error: ocr-retry-confidence must be between 0 and 1.", file=sys.stderr)
         return 1
     if args.ocr_retry_dpi is not None and args.ocr_retry_dpi <= 0:
-        print("Error: ocr-retry-dpi must be positive.")
+        print("Error: ocr-retry-dpi must be positive.", file=sys.stderr)
         return 1
     if not 1 <= args.quality <= 100:
-        print("Error: quality must be between 1 and 100.")
+        print("Error: quality must be between 1 and 100.", file=sys.stderr)
         return 1
     if args.ocr_device not in {"auto", "cpu", "cuda"}:
-        print("Error: ocr-device must be auto, cpu, or cuda.")
+        print("Error: ocr-device must be auto, cpu, or cuda.", file=sys.stderr)
         return 1
     if args.layout not in {"compact", "preserve"}:
-        print("Error: layout must be compact or preserve.")
+        print("Error: layout must be compact or preserve.", file=sys.stderr)
         return 1
     if args.workers < 1:
-        print("Error: workers must be a positive integer.")
+        print("Error: workers must be a positive integer.", file=sys.stderr)
         return 1
     if 0 <= args.ocr_confidence_threshold <= 1:
         # Validate threshold is in range
         pass
     else:
-        print("Error: ocr-confidence-threshold must be between 0 and 1.")
+        print("Error: ocr-confidence-threshold must be between 0 and 1.", file=sys.stderr)
         return 1
 
     if args.preflight:
@@ -408,16 +410,16 @@ Examples:
         return 0 if preflight["ready"] else 1
 
     if not args.input:
-        print("Error: at least one input PDF is required.")
+        print("Error: at least one input PDF is required.", file=sys.stderr)
         return 1
 
     # Check if input files exist
     for pdf_file in args.input:
         if not os.path.isfile(pdf_file):
-            print(f"Error: Input file not found: {pdf_file}")
+            print(f"Error: Input file not found: {pdf_file}", file=sys.stderr)
             return 1
         if _same_file(pdf_file, args.output):
-            print(f"Error: Output path must differ from input PDF: {pdf_file}")
+            print(f"Error: Output path must differ from input PDF: {pdf_file}", file=sys.stderr)
             return 1
 
     # Writing the report or log must not destroy another file, even through a link.
@@ -426,11 +428,11 @@ Examples:
         if not target:
             continue
         if not isinstance(target, str):
-            print(f"Error: The {name} must be a file name")
+            print(f"Error: The {name} must be a file name", file=sys.stderr)
             return 1
         for path in others:
             if isinstance(path, str) and _same_file(path, target):
-                print(f"Error: The {name} must differ from the other files: {path}")
+                print(f"Error: The {name} must differ from the other files: {path}", file=sys.stderr)
                 return 1
         others.append(target)
 
@@ -440,7 +442,7 @@ Examples:
     try:
         handler = logging.FileHandler(args.log_file, encoding="utf-8")
     except OSError as exc:
-        print(f"Error: Could not open the log file: {exc}")
+        print(f"Error: Could not open the log file: {exc}", file=sys.stderr)
         return 1
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
     package_logger = logging.getLogger("pdf_to_epub")
@@ -540,7 +542,7 @@ def _run_conversion(args, width: int, height: int, chapter_overrides) -> int:
                             chapters.append(chapter)
             except _PDF_ERRORS as e:
                 failed = True
-                print(f"Warning: Could not process {pdf_file}: {e}")
+                print(f"Warning: Could not process {pdf_file}: {e}", file=sys.stderr)
                 traceback.print_exc()
 
         converter._apply_repeated_header_policy(chapters)
@@ -557,7 +559,7 @@ def _run_conversion(args, width: int, height: int, chapter_overrides) -> int:
                 temporary_output = _temporary_output_path(output_path)
                 EPUBAssembler(args.quality).write(temporary_output, epub_book)
             except (OSError, RuntimeError, ValueError) as e:
-                print(f"Error writing merged EPUB '{output_path}': {e}")
+                print(f"Error writing merged EPUB '{output_path}': {e}", file=sys.stderr)
                 traceback.print_exc()
                 return 1
 
@@ -570,18 +572,19 @@ def _run_conversion(args, width: int, height: int, chapter_overrides) -> int:
                     print(
                         f"Error: EPUB validation failed: {output_path} "
                         f"({len(validation['errors'])} error(s), "
-                        f"{len(validation['warnings'])} warning(s))"
+                        f"{len(validation['warnings'])} warning(s))",
+                        file=sys.stderr,
                     )
             if failed or validation_failed:
                 # Never replace an existing book with a partial or invalid merge.
                 if failed:
-                    print(f"Error: not writing '{output_path}' because an input failed.")
+                    print(f"Error: not writing '{output_path}' because an input failed.", file=sys.stderr)
             else:
                 try:
                     os.replace(temporary_output, output_path)
                     temporary_output = None
                 except OSError as exc:
-                    print(f"Error writing merged EPUB '{output_path}': {exc}")
+                    print(f"Error writing merged EPUB '{output_path}': {exc}", file=sys.stderr)
                     return 1
         finally:
             _discard_temporary_output(temporary_output)

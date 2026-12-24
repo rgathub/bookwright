@@ -27,7 +27,9 @@ def make_pdf(path: Path, pages: list[str]) -> Path:
 
 def run_cli(*args: str) -> tuple[int, str]:
     out = io.StringIO()
-    with mock.patch("sys.argv", ["pdf-to-epub", *args]), contextlib.redirect_stdout(out):
+    with mock.patch("sys.argv", ["pdf-to-epub", *args]), contextlib.redirect_stdout(
+        out
+    ), contextlib.redirect_stderr(out):
         code = cli.main()
     return code, out.getvalue()
 
@@ -39,6 +41,40 @@ class CLITestCase(unittest.TestCase):
 
     def tearDown(self):
         self._tmp.cleanup()
+
+
+class OutputStreamTests(CLITestCase):
+    def run_streams(self, *args: str) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch("sys.argv", ["pdf-to-epub", *args]), contextlib.redirect_stdout(
+            out
+        ), contextlib.redirect_stderr(err):
+            code = cli.main()
+        return code, out.getvalue(), err.getvalue()
+
+    def test_errors_go_to_stderr(self):
+        broken = self.tmp / "broken.pdf"
+        broken.write_bytes(b"not a pdf")
+        output = str(self.tmp / "out.epub")
+        for args, message in (
+            (("--max-size", "big"), "Error: Invalid max-size"),
+            (("--no-ocr", "-i", str(broken), "-o", output), "Error converting"),
+            (("--no-ocr", "-i", str(broken), str(broken), "-o", output), "Error: not writing"),
+        ):
+            with self.subTest(args=args):
+                code, out, err = self.run_streams(*args)
+                self.assertEqual(1, code)
+                self.assertIn(message, err)
+                self.assertEqual("", out)
+
+    def test_results_go_to_stdout(self):
+        pdf = make_pdf(self.tmp / "in.pdf", ["Some text"])
+        code, out, err = self.run_streams(
+            "--no-ocr", "-i", str(pdf), "-o", str(self.tmp / "out.epub")
+        )
+        self.assertEqual(0, code)
+        self.assertIn("Successfully converted", out)
+        self.assertEqual("", err)
 
 
 class ArgumentValidationTests(CLITestCase):

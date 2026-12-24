@@ -37,7 +37,7 @@ def run_cli(*args: str) -> tuple[int, str]:
     out = io.StringIO()
     with mock.patch("sys.argv", ["pdf-to-epub", *args]), contextlib.redirect_stdout(
         out
-    ), contextlib.redirect_stderr(io.StringIO()):
+    ), contextlib.redirect_stderr(out):
         code = cli.main()
     return code, out.getvalue()
 
