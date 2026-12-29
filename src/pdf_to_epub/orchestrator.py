@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor
-import html
 import importlib.util
 import json
 import logging
 import os
-from pathlib import Path
 import platform
 import re
 import sys
 import time
-from types import SimpleNamespace
 import traceback
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+from types import SimpleNamespace
 
 try:
     import pymupdf
@@ -292,7 +291,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
         }
         if self.progress_callback is not None:
             self.progress_callback(event)
-        
+
         # Initialize tqdm bar on first call for this conversion
         if self._tqdm_bar is None and total_pages > 0 and self._use_tqdm:
             try:
@@ -306,7 +305,7 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
                 )
             except ImportError:
                 self._use_tqdm = False
-        
+
         if self._use_tqdm and self._tqdm_bar is not None:
             self._tqdm_bar.update(1)
         else:
@@ -638,7 +637,10 @@ class PDFToEPUBConverter(EPUBContentMixin, OCRMixin, PDFPageMixin, EPUBValidatio
             ).get("header_candidates", [])
             for index, chapter in enumerate(chapters)
         }
-        normalized = lambda value: re.sub(r"\s+", " ", value).strip().casefold()
+
+        def normalized(value):
+            return re.sub(r"\s+", " ", value).strip().casefold()
+
         header_pages = {}
         for page_number, candidates in candidates_by_page.items():
             for candidate in candidates:

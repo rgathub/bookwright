@@ -59,10 +59,20 @@ the [README](README.md#setup).
 
    To run one test file, use `python -m unittest tests.test_cbz -v`.
 
-4. Update the README if you change how a command or option behaves.
-5. Open a pull request that explains what changed and why, and how you checked it.
+4. Check the code with [Ruff](https://docs.astral.sh/ruff/), and fix what it reports:
 
-GitHub Actions runs the tests and builds the package for every pull request.
+   ```powershell
+   python -m pip install ruff==0.17.8
+   python -m ruff check .
+   ```
+
+   `python -m ruff check --fix .` fixes many problems for you.
+
+5. Update the README if you change how a command or option behaves.
+6. Open a pull request that explains what changed and why, and how you checked it.
+
+GitHub Actions runs Ruff and the tests, and builds the package, for every pull
+request.
 
 ## Guidelines
 

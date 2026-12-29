@@ -10,10 +10,10 @@ only break a ZIP checksum and never reach the XML checks.
 """
 
 import io
-from pathlib import Path
 import sys
 import tempfile
 import zipfile
+from pathlib import Path
 
 import atheris
 
@@ -34,7 +34,8 @@ def build_epub(data: bytes) -> bytes:
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr("mimetype", b"application/epub+zip")
         archive.writestr("META-INF/container.xml", CONTAINER)
-        for name, content in zip(MEMBERS, data.split(SEPARATOR, len(MEMBERS) - 1)):
+        parts = data.split(SEPARATOR, len(MEMBERS) - 1)
+        for name, content in zip(MEMBERS, parts, strict=False):
             archive.writestr(name, content)
     return buffer.getvalue()
 

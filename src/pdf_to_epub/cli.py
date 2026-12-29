@@ -32,6 +32,7 @@ from .mupdf_log import log_mupdf_messages
 from .orchestrator import PDFToEPUBConverter
 from .pdf_pages import _same_file
 
+
 def _config_value(action: argparse.Action, value):
     """Apply the type, choice and flag checks that argparse skips for defaults."""
     name = action.dest

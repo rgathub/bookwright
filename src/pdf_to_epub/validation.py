@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from io import BytesIO
 import posixpath
 import re
-from pathlib import Path
-from typing import Any
-from urllib.parse import unquote, urlsplit
 import zipfile
+from io import BytesIO
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
 import defusedxml.ElementTree as ElementTree
 
 try:

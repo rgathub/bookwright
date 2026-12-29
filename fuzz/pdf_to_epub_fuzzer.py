@@ -7,9 +7,9 @@ out of it is a bug.
 import contextlib
 import io
 import logging
-from pathlib import Path
 import sys
 import tempfile
+from pathlib import Path
 
 import atheris
 

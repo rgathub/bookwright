@@ -6,13 +6,13 @@ The seeds are generated so that no PDF or EPUB files are kept in the repository.
 """
 
 import io
-from pathlib import Path
 import sys
 import tempfile
 import zipfile
+from pathlib import Path
 
-from PIL import Image
 import pymupdf
+from PIL import Image
 
 from pdf_to_epub import PDFToEPUBConverter
 

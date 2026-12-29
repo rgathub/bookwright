@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections import Counter
-from contextlib import contextmanager
-from itertools import islice
 import logging
 import re
-from typing import Iterator
+from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
+from itertools import islice
 
 try:
     import pymupdf

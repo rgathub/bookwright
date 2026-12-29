@@ -217,6 +217,13 @@ Run the tests, which need no OCR packages or GPU:
 python -m unittest discover -s tests -v
 ```
 
+Check the code with [Ruff](https://docs.astral.sh/ruff/):
+
+```powershell
+python -m pip install ruff==0.17.8
+python -m ruff check .
+```
+
 Build the wheel and source archive into `dist\`:
 
 ```powershell
@@ -226,7 +233,8 @@ python -m build
 
 GitHub Actions runs the tests and the build for every pull request and every push
 to `main`: on Windows with the newest dependencies, and on Linux with the exact
-versions that releases are built from. It does not test OCR.
+versions that releases are built from. The Windows job also runs Ruff. OCR is not
+tested.
 
 The fuzz targets in `fuzz\` feed damaged PDF and EPUB files to Bookwright. GitHub
 Actions runs them with [ClusterFuzzLite](https://google.github.io/clusterfuzzlite/)
