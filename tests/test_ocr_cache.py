@@ -12,7 +12,6 @@ import pymupdf
 
 from pdf_to_epub import PDFToEPUBConverter
 
-
 # A number that json rejects, like the numpy.int32 values EasyOCR returns.
 ArrayInt = Fraction
 

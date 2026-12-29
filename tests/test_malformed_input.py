@@ -11,8 +11,8 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from PIL import Image
 import pymupdf
+from PIL import Image
 
 from pdf_to_epub import PDFToEPUBConverter, cli
 from pdf_to_epub.cbz import convert_pdf_to_cbz

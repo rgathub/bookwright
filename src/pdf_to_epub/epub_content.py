@@ -19,7 +19,7 @@ try:
 except ImportError:
     Image = None
 
-from .config import _IMAGE_ERRORS, _DECOMPRESSION_ERRORS
+from .config import _DECOMPRESSION_ERRORS, _IMAGE_ERRORS
 
 
 class EPUBAssembler:

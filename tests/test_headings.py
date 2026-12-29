@@ -63,7 +63,7 @@ class BookTitleTests(unittest.TestCase):
         # The list continues on a page that starts with the book's running header.
         self.converter._stats["repeated_headers"] = [TITLE.upper().casefold()]
         chapters = [
-            page(1, f"Contents\n1. The Early Years .... 3\n2. A Versatile Actor"),
+            page(1, "Contents\n1. The Early Years .... 3\n2. A Versatile Actor"),
             page(2, f"{TITLE.upper()}\n3. Final Curtain .... 4\n4. Afterword .... 5"),
             page(3, "A Versatile Actor\nHe played every part.", ["A Versatile Actor"]),
             page(4, "Final Curtain\nThe lights went down.", ["Final Curtain"]),

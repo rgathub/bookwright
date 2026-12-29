@@ -17,9 +17,9 @@ except ImportError:
     Image = ImageEnhance = ImageOps = None
 
 from .config import (
-    _render_dpi,
     _DECOMPRESSION_ERRORS,
     _discard_temporary_output,
+    _render_dpi,
     _temporary_output_path,
 )
 
@@ -415,8 +415,6 @@ class OCRMixin:
             )
         except OSError:
             identity = f"{source}|{page_num}|{self.ocr_language}"
-        import hashlib
-
         return self.ocr_cache_dir / f"{hashlib.sha256(identity.encode()).hexdigest()}.json"
 
 

@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import os
+import sys
+import zipfile
 from collections import deque
+from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
-import sys
-from typing import Callable
-import os
-import zipfile
 
 from .cbz import IMAGE_EXTENSIONS, convert_pdf_to_cbz
 

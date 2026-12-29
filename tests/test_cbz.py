@@ -5,9 +5,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest import mock
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 import pymupdf
 

@@ -13,8 +13,8 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from ebooklib import epub
 import pymupdf
+from ebooklib import epub
 
 from pdf_to_epub import PDFToEPUBConverter, cli
 

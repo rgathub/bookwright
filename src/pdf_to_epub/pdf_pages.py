@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+import html
 import re
 import sys
+from collections.abc import Iterator
 from io import BytesIO
 from pathlib import Path
-from typing import Iterator
-import html
 
 try:
     import pymupdf
@@ -394,7 +394,9 @@ class PDFPageMixin:
             page.rect.height,
         )
         for segment, group in zip(
-            semantic_segments, self._split_positioned_lines(native_lines)
+            semantic_segments,
+            self._split_positioned_lines(native_lines),
+            strict=False,
         ):
             segment["lines"] = [(line[0], line[2], line[3]) for line in group]
         semantic_segments = self._merge_semantic_paragraphs(semantic_segments)
@@ -428,7 +430,9 @@ class PDFPageMixin:
                     semantic_segments = self._detect_semantic_segments(
                         text_segments, [], page.rect.height, ocr=True
                     )
-                    for segment, lines in zip(semantic_segments, segment_lines):
+                    for segment, lines in zip(
+                        semantic_segments, segment_lines, strict=False
+                    ):
                         segment["lines"] = lines
                     semantic_segments = self._merge_semantic_paragraphs(
                         semantic_segments
@@ -599,7 +603,7 @@ class PDFPageMixin:
         x_positions = sorted({line[1] for line in lines})
         gaps = [
             (right - left, left, right)
-            for left, right in zip(x_positions, x_positions[1:])
+            for left, right in zip(x_positions, x_positions[1:], strict=False)
         ]
         if not gaps:
             return sorted(lines, key=lambda item: (item[0], item[1]))

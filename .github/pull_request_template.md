@@ -7,6 +7,7 @@
 <!-- The commands you ran, and the kind of PDF you tried it on (no copyrighted files, please). -->
 
 - [ ] `python -m unittest discover -s tests` passes
+- [ ] `python -m ruff check .` passes
 - [ ] New behaviour has a test
 - [ ] README updated if commands or options changed
 
